@@ -1,0 +1,17 @@
+import { clearSessionCookie } from "@/lib/auth";
+import { handler, ok } from "@/lib/api";
+
+export const POST = handler(async () => {
+  await clearSessionCookie();
+  return ok({ ok: true });
+});
+
+/**
+ * Salida por navegación: la usan las páginas cuando la cookie es válida pero el
+ * usuario ya no existe (cuenta borrada). Sin esto quedaría un bucle, porque el
+ * proxy ve un JWT bien firmado y no deja llegar a /login.
+ */
+export const GET = handler(async (req: Request) => {
+  await clearSessionCookie();
+  return Response.redirect(new URL("/login", req.url), 303);
+});

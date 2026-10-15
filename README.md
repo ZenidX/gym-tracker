@@ -1,36 +1,201 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# gym.zenidx.com
 
-## Getting Started
+App de entrenamiento: registro de sesiones, rutinas, progreso y medidas corporales.
+Multiusuario con login propio (no va detrás de tinyauth).
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind v4
+- MongoDB (el `mongo` compartido de zenidx-linux, replica set `rs0`, DB `gym`)
+- Auth propia: JWT HS256 firmado con `jose` en cookie httpOnly + bcrypt
+- Recharts para las gráficas
+- Docker multi-stage (`output: "standalone"`), Traefik como proxy
+
+## Estructura
+
+```
+src/
+  app/
+    login|registro/            público
+    (app)/                     shell con sesión: dashboard, entrenar, rutinas,
+                               historial, progreso, cuerpo, ajustes
+    api/                       auth, exercises, routines, workouts, body, stats
+  components/                  UI (sesión en vivo, editor de rutinas, gráficas…)
+  lib/                         db, models, auth, queries, utils, catálogo
+  proxy.ts                     protege todo salvo login/registro
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Funcionalidad menos obvia
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Progresión automática** (`src/lib/progression.ts`): doble progresión. Al cargar
+  una sesión desde rutina, cada ejercicio se prellena mirando las dos últimas veces
+  que se hizo: si se cerraron todas las series en el tope del rango sube el peso
+  (salto según carga: 1 / 2,5 / 5 kg), si se está dentro del rango pide una
+  repetición más, y con dos sesiones seguidas por debajo del mínimo propone una
+  descarga del 10%. La razón se guarda en `suggestion` y se muestra en la sesión.
+- **Catálogo de ejercicios**: los **873** de
+  [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense,
+  dominio público), con sus nombres originales en inglés. `src/data/catalog.json`
+  los trae normalizados a la taxonomía de la app (17 grupos musculares, equipo,
+  categoría, nivel, mecánica) y `catalog-seed.ts` los siembra por `slug`. Subir
+  `CATALOG_VERSION` fuerza la re-siembra.
+  - **Búsqueda bilingüe**: 82 entradas llevan alias en español
+    (`ALIASES_BY_SLUG`), así "sentadilla" encuentra *Barbell Squat* y "pec deck"
+    encuentra *Butterfly*. Ampliar por ahí cuando falte alguno.
+  - **Foto en la sesión**: cada bloque de ejercicio lleva una miniatura de 44 px
+    que despliega una banda de 150 px al tocarla (una a la vez, estado local).
+    Se eligió sobre la banda siempre visible por el coste de scroll: 0 px por
+    defecto frente a +132 px por ejercicio.
+  - **La ficha nunca navega durante un entreno**: el nombre del ejercicio abre
+    `ExerciseSheet` sobre la sesión (`GET /api/exercises/[id]`). Antes era un
+    enlace con `target="_blank"`, que en el móvil cambia de página y deja al
+    usuario sin vuelta al entrenamiento. El cierre va SIEMPRE por
+    `history.back()`, así el gesto de atrás cierra la hoja en lugar de salir;
+    `onClose` se guarda en una ref porque como dependencia del efecto
+    remontaba el listener en cada render y descuadraba el historial.
+  - `BackLink` hace lo propio en las páginas de detalle: `router.back()` si hay
+    historial, y el destino fijo si se entró directo.
+  - **Puntos clave** propios en español para 62 básicos; el resto muestra los
+    pasos del dataset (en inglés), que no son traducción sino el texto original.
+  - **Las 1746 fotos (101 MB) NO van en la imagen**: viven en
+    `/home/zenidx/gym-media/ejercicios` del host y se montan de solo lectura en
+    `/app/public/media/ejercicios` (ver `compose.yml`). Para repoblarlas:
+    `curl` de cada ruta de `images[]` contra
+    `raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/`.
+- **Importador de Hevy** (`src/lib/hevy.ts`): parsea el CSV de exportación (una
+  fila por serie, fechas tipo `22 Dec 2025, 08:00`), mapea nombres al catálogo en
+  español y crea como propios los que no reconoce. Idempotente por
+  `(usuario, startedAt)`. Además reconstruye rutinas: Hevy no las exporta, pero
+  guarda el nombre de la rutina en cada sesión, así que cada título recurrente se
+  convierte en un día usando la mediana de series de las últimas 5 sesiones.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Entrenador (Claude Code)
 
-## Learn More
+Mismo patrón que el agente de CoorDUAL: **la web nunca ejecuta a Claude**. `POST
+/api/coach` inserta el mensaje en `coach_mensajes` y el worker del host
+(`gym-coach-worker.service`) lo recoge y lanza un turno en su contenedor:
 
-To learn more about Next.js, take a look at the following resources:
+```
+web  ──insert──▶  gym.coach_mensajes  ──polling 10s──▶  worker.sh (host)
+                                                          │
+                                          docker compose run --rm gym-coach
+                                                          │
+                        dossier.mjs (solo datos de ESE userId) → claude -p → respuesta
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Auth**: credencial OAuth de la suscripción de Claude Code, en el volumen
+  `agent_agent-home` que se **comparte** con el agente de CoorDUAL. Compartirlo es
+  deliberado: el refresh token rota, y dos copias independientes se invalidarían
+  entre sí. Si Claude responde `Not logged in`, hay que rehacer `/login` una vez
+  en ese volumen (portal `/terminal` de CoorDUAL o `docker exec` en `claude-work`).
+- **Aislamiento**: el agente no consulta Mongo por su cuenta; `dossier.mjs` arma
+  un markdown filtrado por `userId`, así que un turno no puede alcanzar los datos
+  de otra cuenta.
+- **Sin mongosh** en el contenedor: la build actual peta bajo Node 22
+  (`logging_2.getAiAgent is not a function`); se usa el driver (`msg.mjs`).
+- **Solo admins**: cada turno consume la suscripción del dueño de la instancia,
+  no una API key por usuario. Cambiar `coachAllowed()` en `src/app/api/coach/route.ts`.
+- Un turno a la vez por usuario, con rescate: un mensaje pendiente de más de 10
+  minutos se da por perdido para no bloquear la conversación.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Ficheros en `agent/`: `Dockerfile`, `compose.yml`, `worker.sh`, `turno.sh`,
+`dossier.mjs`, `msg.mjs`, `gym-coach-worker.service`. En el host viven en
+`~/agent/gym/` con su propio `.env` (solo `MONGODB_URI`).
 
-## Deploy on Vercel
+## Arquitectura (DDD hexagonal, en migración)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Desde el 22-ago-2026 el backend se está pasando a DDD con la convención de
+CoorDUAL/Pactum: `src/ddd/{domain,application,infrastructure}`, entidades con
+constructor privado + `create()`/`reconstitute()`, **datos en snake_case y
+métodos en camelCase**, puertos `…RepositoryPort` y casos de uso con
+dependencias inyectadas.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/ddd/
+  domain/          entities/<bc>/  value_objects/<bc>/  services/<bc>/
+  application/     use_cases/<bc>/  ports/<bc>/  dtos/<bc>/  errors.ts
+  infrastructure/  persistence/mongoose/  container.ts
+```
+
+**Estado**: el BC `training` (workouts + rutinas) está migrado; sus 9 endpoints
+son ya bordes finos que traducen petición → caso de uso → DTO. Pendientes
+`catalog`, `identity`, `body`, `coaching`, las estadísticas, el importador de
+Hevy y las 9 páginas de servidor que aún consultan Mongoose directamente.
+
+Lo que la migración ya ha comprado, y no es teórico:
+
+- **`Workout` protege sus invariantes**: "finalizado" exige `finished_at`
+  (un documento sin él se rechaza al leerlo), y `totalVolume`/`totalSets` los
+  calcula el agregado — un cliente que mande `totalVolume: 999999` se ignora.
+- **`RoutineDay` no existe sin id**, que es justo el fallo que hacía arrancar
+  Push al pulsar Pull. El repositorio genera el id que falte al leer, así que
+  ninguna rutina vuelve a quedar con días indistinguibles.
+- **`WorkoutSet.isEffective`** define en un solo sitio qué serie cuenta
+  (hecha y no calentamiento); antes esa regla estaba repetida en utils, en los
+  endpoints y en el dossier del entrenador.
+- **La progresión es un servicio de dominio**, no una función suelta: sigue
+  siendo testeable sin base de datos.
+- Las listas **omiten documentos corruptos** en vez de tumbar la respuesta
+  entera; `findById` sí propaga, porque ahí el usuario pidió ESE.
+
+### Trampa: escribir rutinas con el driver, no con Mongoose
+
+Los días de una rutina son subdocumentos y su `_id` lo genera el **esquema de
+Mongoose**. Un script que escriba `routines.days` con el driver nativo los deja
+sin `_id`, y entonces `String(d._id) === dayId` compara `"undefined"` con
+`"undefined"`: **cualquier día arrancaba el primero**. Pasó de verdad — la rutina
+sembrada por script empezaba Push aunque pulsaras Pull.
+
+Defensa actual: el lookup exige que el `_id` exista (`d._id && String(d._id) === dayId`)
+y la UI manda además `dayIndex`, que identifica el día por posición pase lo que
+pase. Si tocas rutinas por script, hazlo por la API o genera tú los `_id`.
+
+### Modelo de datos
+
+| Colección | Contenido |
+|---|---|
+| `users` | email, hash de contraseña, nombre, altura, rutina activa |
+| `exercises` | catálogo global (`userId: null`, ~70 ejercicios sembrados) + propios |
+| `routines` | rutina → días → ejercicios con series/reps/descanso objetivo |
+| `workouts` | sesión: estado (`activo`/`finalizado`), ejercicios, series, volumen |
+| `bodylogs` | un registro por día: peso, % graso, medidas |
+
+El catálogo se siembra solo (idempotente) al primer login/registro: añadir entradas
+en `src/lib/exercise-catalog.ts` y reiniciar basta.
+
+## Desarrollo
+
+```bash
+npm install
+cp .env.example .env.local     # apuntar MONGODB_URI a un mongo accesible
+npm run dev
+```
+
+Para un MongoDB local rápido: `docker run -d -p 27017:27017 mongo:7` y
+`MONGODB_URI=mongodb://localhost:27017/gym`. Las fotos de los ejercicios no están
+en el repo (ver *Catálogo de ejercicios*): sin ellas la app funciona igual, solo
+sin miniaturas.
+
+## Despliegue
+
+Imagen Docker multi-stage (`Dockerfile`, `output: "standalone"`) detrás de
+Traefik; `compose.yml` es el de la instancia de gym.zenidx.com y sirve de
+ejemplo (labels de Traefik, red de Mongo y montaje de las fotos).
+
+## Roles
+
+`users.role` es `user` o `admin`. **El primer usuario que se registra en una base
+vacía queda como admin**; el resto entran como `user`. Un admin ve `/admin`
+(enlace en el sidebar y en Ajustes): lista de usuarios con su actividad, promover
+o degradar, y borrar una cuenta con todos sus datos en cascada.
+
+Salvaguardas: no se puede degradar al último admin ni borrarse a uno mismo desde
+el panel. Las rutas `/api/admin/*` responden 401 sin sesión y 403 a usuarios
+normales; `/admin` redirige al dashboard si no eres admin.
+
+## Notas
+
+- `SIGNUP_CODE` en el `.env` del host limita quién puede crear cuenta. Si se
+  borra la variable, el registro queda abierto.
+- Las contraseñas de usuario se guardan con bcrypt (coste 12); la cookie de sesión
+  dura 30 días.

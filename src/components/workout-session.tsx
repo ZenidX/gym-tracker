@@ -1,0 +1,474 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/client";
+import { compactKg, cx, formatClock, setsVolume } from "@/lib/utils";
+import { IconCheck, IconClose, IconExpand, IconPlus, IconTrash } from "./icons";
+import { ExercisePicker, type PickerExercise } from "./exercise-picker";
+import { RestTimer } from "./rest-timer";
+import { ExerciseSheet } from "./exercise-sheet";
+import { suggestNext } from "@/lib/progression";
+
+export type SessionSet = {
+  reps: number;
+  weight: number;
+  rpe: number | null;
+  done: boolean;
+  warmup: boolean;
+};
+
+export type SessionExercise = {
+  exerciseId: string;
+  name: string;
+  /** Ruta de la foto del catálogo; null en ejercicios propios. */
+  image?: string | null;
+  muscleGroup: string;
+  restSec: number;
+  notes: string;
+  suggestion: string;
+  sets: SessionSet[];
+};
+
+export type SessionWorkout = {
+  id: string;
+  title: string;
+  notes: string;
+  startedAt: string;
+  exercises: SessionExercise[];
+};
+
+const emptySet = (from?: SessionSet): SessionSet => ({
+  reps: from?.reps ?? 0,
+  weight: from?.weight ?? 0,
+  rpe: null,
+  done: false,
+  warmup: false,
+});
+
+export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
+  const router = useRouter();
+  const [exercises, setExercises] = useState<SessionExercise[]>(initial.exercises);
+  const [notes, setNotes] = useState(initial.notes);
+  const [title, setTitle] = useState(initial.title);
+  const [picker, setPicker] = useState(false);
+  const [rest, setRest] = useState<{ key: number; seconds: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  // Foto desplegada, una a la vez: la necesitas la primera vez que haces un
+  // ejercicio, y el resto de la sesión estorba scroll.
+  const [fotoAbierta, setFotoAbierta] = useState<string | null>(null);
+  // Ficha abierta sobre la sesión (nunca navegando: se perdería el entreno).
+  const [ficha, setFicha] = useState<string | null>(null);
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [finishing, setFinishing] = useState(false);
+  const [history, setHistory] = useState<Record<string, { topWeight: number; topReps: number; date: string } | null>>({});
+
+  const dirty = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /* Cronómetro de la sesión */
+  useEffect(() => {
+    const start = new Date(initial.startedAt).getTime();
+    const tick = () => setElapsed(Math.floor((Date.now() - start) / 1000));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [initial.startedAt]);
+
+  /* Último registro de cada ejercicio, para orientar el peso */
+  useEffect(() => {
+    const missing = exercises.map((e) => e.exerciseId).filter((id) => !(id in history));
+    if (missing.length === 0) return;
+    for (const id of missing) {
+      setHistory((h) => ({ ...h, [id]: null }));
+      api<{ last: { topWeight: number; topReps: number; date: string } | null }>(`/api/stats/exercise?id=${id}`)
+        .then((r) => setHistory((h) => ({ ...h, [id]: r.last })))
+        .catch(() => {});
+    }
+  }, [exercises, history]);
+
+  const save = useCallback(
+    async (payload?: Partial<{ status: "finalizado" }>) => {
+      setSaving("saving");
+      try {
+        await api(`/api/workouts/${initial.id}`, {
+          method: "PATCH",
+          json: { title, notes, exercises, ...payload },
+        });
+        dirty.current = false;
+        setSaving("saved");
+        setTimeout(() => setSaving((s) => (s === "saved" ? "idle" : s)), 1500);
+      } catch {
+        setSaving("error");
+      }
+    },
+    [initial.id, title, notes, exercises],
+  );
+
+  /* Autoguardado con debounce */
+  useEffect(() => {
+    if (!dirty.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void save(), 1200);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [exercises, notes, title, save]);
+
+  function mutate(fn: (draft: SessionExercise[]) => SessionExercise[]) {
+    dirty.current = true;
+    setExercises((prev) => fn(structuredClone(prev)));
+  }
+
+  function updateSet(exIdx: number, setIdx: number, patch: Partial<SessionSet>) {
+    mutate((draft) => {
+      draft[exIdx].sets[setIdx] = { ...draft[exIdx].sets[setIdx], ...patch };
+      return draft;
+    });
+  }
+
+  function toggleDone(exIdx: number, setIdx: number) {
+    const willBeDone = !exercises[exIdx].sets[setIdx].done;
+    updateSet(exIdx, setIdx, { done: willBeDone });
+    if (willBeDone) {
+      const restSec = exercises[exIdx].restSec || 90;
+      if (restSec > 0) setRest({ key: Date.now(), seconds: restSec });
+      navigator.vibrate?.(30);
+    }
+  }
+
+  function addSet(exIdx: number) {
+    mutate((draft) => {
+      const last = draft[exIdx].sets.at(-1);
+      draft[exIdx].sets.push(emptySet(last));
+      return draft;
+    });
+  }
+
+  function removeSet(exIdx: number, setIdx: number) {
+    mutate((draft) => {
+      draft[exIdx].sets.splice(setIdx, 1);
+      return draft;
+    });
+  }
+
+  function removeExercise(exIdx: number) {
+    mutate((draft) => {
+      draft.splice(exIdx, 1);
+      return draft;
+    });
+  }
+
+  async function addExercise(ex: PickerExercise) {
+    setPicker(false);
+
+    // Prellenar desde la última vez: mismo criterio de progresión que al cargar
+    // una sesión desde rutina, pero con el rango por defecto.
+    let sets = [emptySet(), emptySet(), emptySet()];
+    let suggestion = "";
+    try {
+      const r = await api<{ lastSets: { reps: number; weight: number }[] }>(
+        `/api/stats/exercise?id=${ex.id}`,
+      );
+      const past = (r.lastSets ?? []).map((s) => ({ ...s, done: true, warmup: false }));
+      const s = suggestNext(past, null, { isBodyweight: ex.isBodyweight });
+      if (s.action !== "inicio") {
+        sets = [0, 1, 2].map(() => ({ reps: s.reps, weight: s.weight, rpe: null, done: false, warmup: false }));
+        suggestion = s.reason;
+      }
+    } catch {
+      // sin histórico o sin red: se queda con las series vacías
+    }
+
+    mutate((draft) => {
+      draft.push({
+        exerciseId: ex.id,
+        name: ex.name,
+        image: ex.image ?? null,
+        muscleGroup: ex.muscleGroup,
+        restSec: 90,
+        notes: "",
+        suggestion,
+        sets,
+      });
+      return draft;
+    });
+  }
+
+  async function finish() {
+    if (!confirm("¿Finalizar el entrenamiento?")) return;
+    setFinishing(true);
+    try {
+      await api(`/api/workouts/${initial.id}`, {
+        method: "PATCH",
+        json: { title, notes, exercises, status: "finalizado" },
+      });
+      router.push(`/historial/${initial.id}`);
+      router.refresh();
+    } catch {
+      setFinishing(false);
+      setSaving("error");
+    }
+  }
+
+  async function discard() {
+    if (!confirm("¿Descartar este entrenamiento? Se borrará por completo.")) return;
+    await api(`/api/workouts/${initial.id}`, { method: "DELETE" });
+    router.push("/entrenar");
+    router.refresh();
+  }
+
+  const allSets = exercises.flatMap((e) => e.sets);
+  const volume = setsVolume(allSets);
+  const doneSets = allSets.filter((s) => s.done && !s.warmup).length;
+
+  return (
+    <div className="space-y-4">
+      <div className="sticky top-[57px] z-20 -mx-4 border-b border-ink-800 bg-ink-950/95 px-4 py-3 backdrop-blur md:top-0 md:-mx-8 md:px-8">
+        <div className="flex items-center justify-between gap-3">
+          <input
+            value={title}
+            onChange={(e) => {
+              dirty.current = true;
+              setTitle(e.target.value);
+            }}
+            className="min-w-0 flex-1 bg-transparent text-lg font-bold outline-none"
+          />
+          <button onClick={finish} disabled={finishing} className="btn-primary shrink-0 px-3 py-2 text-xs">
+            {finishing ? "…" : "Finalizar"}
+          </button>
+        </div>
+        <div className="mt-1 flex items-center gap-3 text-xs text-ink-400">
+          <span className="font-mono tabular-nums">{formatClock(elapsed)}</span>
+          <span>{doneSets} series</span>
+          <span>{compactKg(volume)} kg</span>
+          <span className="ml-auto">
+            {saving === "saving" && "guardando…"}
+            {saving === "saved" && "guardado"}
+            {saving === "error" && <span className="text-red-400">error al guardar</span>}
+          </span>
+        </div>
+      </div>
+
+      {exercises.length === 0 && (
+        <p className="card text-sm text-ink-400">Añade el primer ejercicio para empezar.</p>
+      )}
+
+      {exercises.map((ex, exIdx) => {
+        const clave = `${ex.exerciseId}-${exIdx}`;
+        const fotoVisible = ex.image && fotoAbierta === clave;
+
+        return (
+        <div key={clave} className="card space-y-3 overflow-hidden p-0">
+          {fotoVisible && (
+            <button
+              type="button"
+              onClick={() => setFotoAbierta(null)}
+              className="relative block h-[150px] w-full bg-ink-800"
+              aria-label="Ocultar la foto"
+            >
+              <Image src={ex.image!} alt={ex.name} fill sizes="(max-width: 640px) 100vw, 480px" className="object-cover" />
+              <span className="absolute right-2 top-2 flex rounded-full bg-ink-950/70 p-1.5 text-ink-100">
+                <IconClose className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
+
+          <div className="space-y-3 p-4">
+          <div className="flex items-start justify-between gap-2">
+            {ex.image && !fotoVisible && (
+              <button
+                type="button"
+                onClick={() => setFotoAbierta(clave)}
+                className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[10px] bg-ink-800"
+                aria-label="Ver la foto del ejercicio"
+              >
+                <Image src={ex.image} alt="" fill sizes="44px" className="object-cover" />
+                <span className="absolute inset-0 flex items-center justify-center bg-ink-950/25 text-ink-100">
+                  <IconExpand className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            )}
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setFicha(ex.exerciseId)}
+                className="block max-w-full truncate text-left font-semibold hover:text-lime-accent"
+                title="Ver la ficha sin salir del entrenamiento"
+              >
+                {ex.name}
+              </button>
+              <div className="text-xs text-ink-400">
+                <span className="capitalize">{ex.muscleGroup}</span>
+                {history[ex.exerciseId] && (
+                  <>
+                    {" · "}
+                    última: {history[ex.exerciseId]!.topWeight} kg × {history[ex.exerciseId]!.topReps}
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <label className="flex items-center gap-1 text-xs text-ink-400">
+                desc.
+                <input
+                  type="number"
+                  value={ex.restSec}
+                  onChange={(e) =>
+                    mutate((draft) => {
+                      draft[exIdx].restSec = Number(e.target.value) || 0;
+                      return draft;
+                    })
+                  }
+                  className="w-14 rounded-lg border border-ink-700 bg-ink-900 px-1.5 py-1 text-center text-xs"
+                />
+                s
+              </label>
+              <button
+                onClick={() => removeExercise(exIdx)}
+                className="rounded-lg p-2 text-ink-400 hover:bg-ink-800 hover:text-red-300"
+                aria-label="Quitar ejercicio"
+              >
+                <IconTrash className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {ex.suggestion && (
+            <p className="rounded-xl border border-lime-accent/20 bg-lime-accent/5 px-3 py-2 text-xs text-lime-accent/90">
+              {ex.suggestion}
+            </p>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-[28px_1fr_1fr_52px_40px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+              <span>#</span>
+              <span>kg</span>
+              <span>reps</span>
+              <span>rpe</span>
+              <span />
+            </div>
+
+            {ex.sets.map((set, setIdx) => (
+              <div
+                key={setIdx}
+                className={cx(
+                  "grid grid-cols-[28px_1fr_1fr_52px_40px] items-center gap-2 rounded-xl px-1 py-1",
+                  set.done && "bg-lime-accent/5",
+                )}
+              >
+                <button
+                  onClick={() =>
+                    mutate((draft) => {
+                      draft[exIdx].sets[setIdx].warmup = !draft[exIdx].sets[setIdx].warmup;
+                      return draft;
+                    })
+                  }
+                  className={cx(
+                    "h-8 rounded-lg text-xs font-bold",
+                    set.warmup ? "bg-orange-500/20 text-orange-300" : "text-ink-400",
+                  )}
+                  title={set.warmup ? "Serie de calentamiento" : "Serie efectiva"}
+                >
+                  {set.warmup ? "W" : setIdx + 1}
+                </button>
+
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.5"
+                  value={set.weight || ""}
+                  placeholder="0"
+                  onChange={(e) => updateSet(exIdx, setIdx, { weight: Number(e.target.value) || 0 })}
+                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-center text-sm"
+                />
+
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={set.reps || ""}
+                  placeholder="0"
+                  onChange={(e) => updateSet(exIdx, setIdx, { reps: Number(e.target.value) || 0 })}
+                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-center text-sm"
+                />
+
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={10}
+                  value={set.rpe ?? ""}
+                  placeholder="—"
+                  onChange={(e) => updateSet(exIdx, setIdx, { rpe: e.target.value ? Number(e.target.value) : null })}
+                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-sm"
+                />
+
+                <div className="flex items-center justify-end gap-0.5">
+                  <button
+                    onClick={() => toggleDone(exIdx, setIdx)}
+                    className={cx(
+                      "flex h-9 w-9 items-center justify-center rounded-lg border transition-colors",
+                      set.done
+                        ? "border-lime-accent bg-lime-accent text-ink-950"
+                        : "border-ink-700 bg-ink-900 text-ink-400",
+                    )}
+                    aria-label="Marcar serie"
+                  >
+                    <IconCheck className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <button onClick={() => addSet(exIdx)} className="btn-ghost flex-1 py-2 text-xs">
+              <IconPlus className="h-4 w-4" />
+              Serie
+            </button>
+            {ex.sets.length > 0 && (
+              <button onClick={() => removeSet(exIdx, ex.sets.length - 1)} className="btn-ghost px-3 py-2 text-xs">
+                Quitar última
+              </button>
+            )}
+          </div>
+          </div>
+        </div>
+        );
+      })}
+
+      <button onClick={() => setPicker(true)} className="btn-ghost w-full py-3">
+        <IconPlus className="h-5 w-5" />
+        Añadir ejercicio
+      </button>
+
+      <div className="card">
+        <label className="label" htmlFor="notas">
+          Notas de la sesión
+        </label>
+        <textarea
+          id="notas"
+          rows={3}
+          value={notes}
+          onChange={(e) => {
+            dirty.current = true;
+            setNotes(e.target.value);
+          }}
+          placeholder="Sensaciones, molestias, ajustes…"
+          className="input resize-y"
+        />
+      </div>
+
+      <button onClick={discard} className="btn-danger w-full">
+        Descartar entrenamiento
+      </button>
+
+      <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={addExercise} />
+
+      <ExerciseSheet exerciseId={ficha} onClose={() => setFicha(null)} />
+
+      {rest && <RestTimer key={rest.key} seconds={rest.seconds} onDone={() => setRest(null)} />}
+    </div>
+  );
+}

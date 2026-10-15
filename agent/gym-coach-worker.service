@@ -1,0 +1,17 @@
+# Worker del entrenador de gym.zenidx.com (zenidx-linux).
+# Instalación (una vez):
+#   sudo cp ~/agent/gym/gym-coach-worker.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gym-coach-worker
+[Unit]
+Description=Worker del entrenador Claude (gym.zenidx.com) — vigila coach_mensajes
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+User=zenidx
+ExecStart=/bin/bash /home/zenidx/agent/gym/worker.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

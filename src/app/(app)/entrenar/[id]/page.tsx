@@ -1,0 +1,56 @@
+import { notFound, redirect } from "next/navigation";
+import { requireUserPage } from "@/lib/auth";
+import { dbConnect } from "@/lib/db";
+import { Exercise, Workout } from "@/lib/models";
+import { imagesForSlug } from "@/lib/exercise-media";
+import { WorkoutSession, type SessionExercise } from "@/components/workout-session";
+
+export const dynamic = "force-dynamic";
+
+export default async function SesionPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUserPage();
+  const { id } = await params;
+  await dbConnect();
+
+  const w = await Workout.findOne({ _id: id, userId: user._id }).lean();
+  if (!w) notFound();
+  if (w.status === "finalizado") redirect(`/historial/${id}`);
+
+  // Foto de cada ejercicio: el workout guarda solo el id, así que el slug (y con
+  // él la ruta de la imagen) sale del catálogo.
+  const ids = ((w.exercises ?? []) as { exerciseId: unknown }[]).map((e) => e.exerciseId);
+  const catalog = await Exercise.find({ _id: { $in: ids } })
+    .select("slug")
+    .lean();
+  const imageById = new Map(
+    catalog.map((c) => [String(c._id), c.slug ? (imagesForSlug(c.slug)[0] ?? null) : null]),
+  );
+
+  const initial = {
+    id: String(w._id),
+    title: w.title as string,
+    notes: (w.notes as string) ?? "",
+    startedAt: (w.startedAt as Date).toISOString(),
+    exercises: ((w.exercises ?? []) as unknown[]).map((raw) => {
+      const e = raw as Record<string, unknown>;
+      return {
+        exerciseId: String(e.exerciseId),
+        name: e.name as string,
+        image: imageById.get(String(e.exerciseId)) ?? null,
+        muscleGroup: (e.muscleGroup as string) ?? "otro",
+        restSec: (e.restSec as number) ?? 90,
+        notes: (e.notes as string) ?? "",
+        suggestion: (e.suggestion as string) ?? "",
+        sets: ((e.sets ?? []) as Record<string, unknown>[]).map((s) => ({
+          reps: (s.reps as number) ?? 0,
+          weight: (s.weight as number) ?? 0,
+          rpe: (s.rpe as number | null) ?? null,
+          done: Boolean(s.done),
+          warmup: Boolean(s.warmup),
+        })),
+      } satisfies SessionExercise;
+    }),
+  };
+
+  return <WorkoutSession initial={initial} />;
+}

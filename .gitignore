@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# datos personales (exportación real de Hevy)
+workouts.csv
+*.csv
+!src/**/*.csv

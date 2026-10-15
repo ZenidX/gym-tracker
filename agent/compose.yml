@@ -1,0 +1,32 @@
+# Entrenador de gym.zenidx.com — un turno por invocación, NO daemon:
+#   docker compose -f compose.yml run --rm -e MSG_ID=<id> gym-coach
+#
+# Requiere `.env` junto a este fichero en el host, con MONGODB_URI apuntando a la
+# BD `gym` (el mismo usuario gym_user que usa la web).
+#
+# Auth de Claude: se REUSA el volumen `agent_agent-home` del agente de CoorDUAL,
+# donde vive la credencial OAuth de la suscripción de Xavi. Compartir el volumen
+# (en vez de copiar el fichero) es deliberado: el refresh token rota, y con dos
+# copias independientes un contenedor invalidaría al otro.
+name: gym-coach
+
+services:
+  gym-coach:
+    build: /home/zenidx/agent/gym
+    image: gym-coach:latest
+    environment:
+      MONGODB_URI: ${MONGODB_URI}
+      HOME: /home/agent
+    volumes:
+      - agent-home:/home/agent
+    networks: [db]
+
+networks:
+  db:
+    external: true
+    name: db_mongo
+
+volumes:
+  agent-home:
+    external: true
+    name: agent_agent-home

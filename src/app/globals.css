@@ -1,26 +1,98 @@
 @import "tailwindcss";
 
+@theme {
+  --color-ink-950: #09090b;
+  --color-ink-900: #101013;
+  --color-ink-850: #16161a;
+  --color-ink-800: #1d1d22;
+  --color-ink-700: #2a2a31;
+  --color-ink-600: #3c3c45;
+  --color-ink-400: #8b8b96;
+  --color-ink-300: #b4b4bd;
+  --color-ink-100: #ececee;
+
+  --color-lime-accent: #c9f31d;
+  --color-lime-dim: #9ec20f;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  overscroll-behavior-y: none;
+}
+
+/* Inputs numéricos sin flechas: en móvil molestan más que ayudan */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-ink-700/70 bg-ink-850 p-4;
+  }
+
+  /* En Tailwind v4 no se puede @apply una clase de componente propia, así que
+     cada variante repite la base en lugar de heredar de .btn. */
+  .btn,
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
+           transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-lime-accent text-ink-950 hover:bg-lime-dim;
+  }
+
+  .btn-ghost {
+    @apply border border-ink-700 bg-ink-800 text-ink-100 hover:bg-ink-700;
+  }
+
+  .btn-danger {
+    @apply border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 text-sm text-ink-100
+           placeholder:text-ink-400 focus:border-lime-accent focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-400;
+  }
+
+  .chip {
+    @apply inline-flex items-center rounded-full border border-ink-700 bg-ink-800 px-2.5 py-1
+           text-xs font-medium text-ink-300;
+  }
+}
+
+/* Scrollbar discreta en desktop */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-ink-700);
+  border-radius: 999px;
 }

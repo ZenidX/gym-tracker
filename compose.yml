@@ -1,0 +1,32 @@
+name: gym
+
+# gym.zenidx.com — app de entrenamiento (Next.js 16 + Mongo compartido rs0).
+# Imagen construida en el propio host: `docker compose build`.
+# Login propio (JWT en cookie), así que NO va detrás de tinyauth.
+
+services:
+  app:
+    build:
+      context: ./repo
+      dockerfile: Dockerfile
+    image: gym:latest
+    container_name: gym
+    restart: unless-stopped
+    env_file: .env
+    networks: [proxy, db_mongo]
+    volumes:
+      # Las 1746 fotos del catálogo (101 MB) viven en el host, no en la imagen.
+      # Se pueblan con agent/../scripts: ver README § Catálogo de ejercicios.
+      - /home/zenidx/gym-media/ejercicios:/app/public/media/ejercicios:ro
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.gym.entrypoints=web
+      - traefik.http.routers.gym.rule=Host(`gym.zenidx.com`) || Host(`gym-linux.zenidx.com`)
+      - traefik.http.services.gym.loadbalancer.server.port=3000
+
+networks:
+  proxy:
+    external: true
+  db_mongo:
+    external: true
