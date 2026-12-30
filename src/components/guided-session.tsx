@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { sessionOrder, type SetPosition } from "@/lib/session-order";
+import { inCircuit, sessionOrder, type SetPosition } from "@/lib/session-order";
 import { stepFor } from "@/lib/progression";
 import { compactKg, round } from "@/lib/utils";
 import { splitNotes, VideoLink } from "./video-link";
@@ -65,7 +65,7 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-lime-accent">
-              {ex.block ? `${ex.block} · vuelta` : "Serie"} {position.set + 1} de {ex.sets.length}
+              {ex.block && `${ex.block} · `}{inCircuit(exercises, position.ex) ? "vuelta" : ex.block ? "serie" : "Serie"} {position.set + 1} de {ex.sets.length}
             </p>
             <h2 className="mt-1 text-3xl font-bold leading-tight tracking-tight">{ex.name}</h2>
           </div>

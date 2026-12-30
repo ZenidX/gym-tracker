@@ -11,7 +11,7 @@ import { RestTimer } from "./rest-timer";
 import { ExerciseSheet } from "./exercise-sheet";
 import { suggestNext } from "@/lib/progression";
 import { displayName } from "@/lib/exercise-names";
-import { nextPending, type SetPosition } from "@/lib/session-order";
+import { inCircuit, nextPending, type SetPosition } from "@/lib/session-order";
 import { GuidedSession } from "./guided-session";
 import { SessionOutline } from "./session-outline";
 import { splitNotes, VideoLink } from "./video-link";
@@ -194,11 +194,16 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     setRest({ endsAt: Date.now() + seconds * 1000, next });
   }
 
-  /** Descanso a mano. En un circuito, el que toca al cerrar la vuelta. */
-  function restNow(exIdx: number) {
-    const { block, restSec, name } = exercises[exIdx];
+  /** El descanso completo de su bloque: en el plan solo lo lleva el último ejercicio. */
+  function fullRest(exIdx: number) {
+    const { block, restSec } = exercises[exIdx];
     const inBlock = block ? exercises.filter((e) => e.block === block).map((e) => e.restSec) : [];
-    startRest(Math.max(restSec, ...inBlock) || 90, name);
+    return Math.max(restSec, ...inBlock);
+  }
+
+  /** Descanso a mano. */
+  function restNow(exIdx: number) {
+    startRest(fullRest(exIdx) || 90, exercises[exIdx].name);
   }
 
   /** En la guía, repasar una serie ya hecha no la desmarca. */
@@ -214,7 +219,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       const upcoming = nextPending(exercises, { ex: exIdx, set: setIdx });
       setPosition(upcoming);
       const next = upcoming ? exercises[upcoming.ex].name : null;
-      const restSec = exercises[exIdx].restSec ?? 90;
+      const restSec = inCircuit(exercises, exIdx) ? exercises[exIdx].restSec : exercises[exIdx].restSec || fullRest(exIdx);
       // Tras la última serie no hay nada para lo que descansar.
       if (restSec > 0 && upcoming) startRest(restSec, next);
       navigator.vibrate?.(30);
@@ -446,7 +451,9 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         {startsBlock && (
           <div className="px-1 pt-2">
             <div className="text-sm font-bold text-lime-accent">{ex.block}</div>
-            <p className="text-xs text-ink-400">Una serie de cada, seguidas. Al acabar la vuelta, descansas y repites.</p>
+            {inCircuit(exercises, exIdx) && (
+              <p className="text-xs text-ink-400">Una serie de cada, seguidas. Al acabar la vuelta, descansas y repites.</p>
+            )}
           </div>
         )}
         <div className={cx("card space-y-3 overflow-hidden p-0", ex.block && "border-l-4 border-l-lime-accent/60")}>
