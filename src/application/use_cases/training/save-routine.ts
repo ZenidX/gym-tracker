@@ -24,7 +24,7 @@ const ExerciseSchema = z.object({
 const DaySchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(60),
-  exercises: z.array(ExerciseSchema).default([]),
+  exercises: z.array(ExerciseSchema).max(40).default([]),
   warmup: z
     .array(
       z.object({
@@ -41,7 +41,7 @@ export const CreateRoutineInputSchema = z.object({
   user_id: z.string(),
   name: z.string().min(2).max(80),
   description: z.string().max(500).default(""),
-  days: z.array(DaySchema).default([]),
+  days: z.array(DaySchema).max(14).default([]),
   includesRunning: z.boolean().default(false),
 });
 
@@ -94,7 +94,7 @@ export const UpdateRoutineInputSchema = z.object({
   routine_id: z.string(),
   name: z.string().min(2).max(80).optional(),
   description: z.string().max(500).optional(),
-  days: z.array(DaySchema).optional(),
+  days: z.array(DaySchema).max(14).optional(),
   includesRunning: z.boolean().optional(),
 });
 

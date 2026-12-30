@@ -19,7 +19,9 @@ function LoginForm() {
     setLoading(true);
     try {
       await api("/api/auth/login", { method: "POST", json: { email, password } });
-      router.replace(params.get("next") ?? "/");
+      // Solo rutas de esta web: "//otra.com" también empieza por barra.
+      const next = params.get("next") ?? "/";
+      router.replace(/^\/(?![\/\\])/.test(next) ? next : "/");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al entrar");
@@ -70,6 +72,9 @@ function LoginForm() {
         <Link href="/registro" className="font-medium text-lime-accent hover:underline">
           Crear una
         </Link>
+      </p>
+      <p className="text-center text-xs text-ink-400">
+        ¿Has olvidado la contraseña? Escribe a hola@zenidx.com desde tu email.
       </p>
     </form>
   );

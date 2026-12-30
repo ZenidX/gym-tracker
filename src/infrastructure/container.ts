@@ -6,11 +6,20 @@
 // petición, y no interesa reconstruir esto en cada una.
 
 import { ProgressionService } from "@/domain/services/training/progression-service";
+import { MongooseAccountRepository } from "./persistence/mongoose/account-repository";
+import { secrets } from "./auth/secrets";
 import { MongooseExerciseRepository } from "./persistence/mongoose/exercise-repository";
 import { MongooseRoutineRepository } from "./persistence/mongoose/routine-repository";
 import { MongooseWorkoutRepository } from "./persistence/mongoose/workout-repository";
 
 import { SessionPlanner } from "@/application/services/session-planner";
+import {
+  ChangePasswordUseCase,
+  DeleteAccountUseCase,
+  IssuePasswordResetUseCase,
+  ResetPasswordUseCase,
+} from "@/application/use_cases/identity/manage-password";
+import { StartWithPlanUseCase } from "@/application/use_cases/training/start-with-plan";
 import { AlignHistoryUseCase } from "@/application/use_cases/training/align-history";
 import { DeleteWorkoutUseCase } from "@/application/use_cases/training/delete-workout";
 import { GetActiveWorkoutUseCase } from "@/application/use_cases/training/get-active-workout";
@@ -32,10 +41,19 @@ function build() {
   const workoutRepo = new MongooseWorkoutRepository();
   const routineRepo = new MongooseRoutineRepository();
   const exerciseRepo = new MongooseExerciseRepository();
+  const accountRepo = new MongooseAccountRepository();
+  const identity = { accountRepo, secrets };
+  const createRoutine = new CreateRoutineUseCase({ routineRepo });
   const planner = new SessionPlanner({ workoutRepo, exerciseRepo, progression: new ProgressionService() });
 
   return {
-    repos: { workoutRepo, routineRepo, exerciseRepo },
+    repos: { workoutRepo, routineRepo, exerciseRepo, accountRepo },
+    identity: {
+      changePassword: new ChangePasswordUseCase(identity),
+      issuePasswordReset: new IssuePasswordResetUseCase(identity),
+      resetPassword: new ResetPasswordUseCase(identity),
+      deleteAccount: new DeleteAccountUseCase(identity),
+    },
     training: {
       startWorkout: new StartWorkoutUseCase({ workoutRepo, routineRepo, planner }),
       getToday: new GetTodayUseCase({ workoutRepo, routineRepo, planner }),
@@ -46,7 +64,8 @@ function build() {
       listWorkouts: new ListWorkoutsUseCase({ workoutRepo }),
       getActiveWorkout: new GetActiveWorkoutUseCase({ workoutRepo }),
       deleteWorkout: new DeleteWorkoutUseCase({ workoutRepo }),
-      createRoutine: new CreateRoutineUseCase({ routineRepo }),
+      createRoutine,
+      startWithPlan: new StartWithPlanUseCase({ exerciseRepo, accountRepo, createRoutine }),
       updateRoutine: new UpdateRoutineUseCase({ routineRepo }),
       getRoutine: new GetRoutineUseCase({ routineRepo }),
       listRoutines: new ListRoutinesUseCase({ routineRepo }),

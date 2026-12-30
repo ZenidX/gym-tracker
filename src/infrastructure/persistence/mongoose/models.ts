@@ -14,6 +14,11 @@ const UserSchema = new Schema(
     heightCm: { type: Number, default: null },
     birthDate: { type: Date, default: null },
     activeRoutineId: { type: Schema.Types.ObjectId, ref: "Routine", default: null },
+    /** Las sesiones abiertas antes de esta hora ya no valen (cambio de contraseña). */
+    sessionsValidFrom: { type: Date, default: null },
+    resetDigest: { type: String, default: null },
+    resetExpiresAt: { type: Date, default: null },
+    privacyAcceptedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

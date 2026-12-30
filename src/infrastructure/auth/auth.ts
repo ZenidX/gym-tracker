@@ -15,6 +15,7 @@ function secret() {
 }
 
 export type SessionPayload = { uid: string; email: string; name: string };
+type OpenSession = SessionPayload & { issuedAt: number };
 
 export async function hashPassword(plain: string) {
   return bcrypt.hash(plain, 12);
@@ -32,11 +33,11 @@ export async function signSession(payload: SessionPayload) {
     .sign(secret());
 }
 
-export async function readToken(token: string): Promise<SessionPayload | null> {
+export async function readToken(token: string): Promise<OpenSession | null> {
   try {
     const { payload } = await jwtVerify(token, secret());
     if (!payload.uid) return null;
-    return { uid: String(payload.uid), email: String(payload.email), name: String(payload.name) };
+    return { uid: String(payload.uid), email: String(payload.email), name: String(payload.name), issuedAt: (payload.iat ?? 0) * 1000 };
   } catch {
     return null;
   }
@@ -59,7 +60,7 @@ export async function clearSessionCookie() {
 }
 
 /** Sesión desde la cookie, sin tocar la base de datos. */
-export async function getSession(): Promise<SessionPayload | null> {
+export async function getSession(): Promise<OpenSession | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -77,14 +78,20 @@ export type AppUser = {
   activeRoutineId: string | null;
 };
 
+/** El usuario de una sesión, si la cuenta existe y la sesión sigue valiendo. */
+async function userOf(session: OpenSession): Promise<AppUser | null> {
+  await dbConnect();
+  const user = await User.findById(session.uid).select("-passwordHash -resetDigest -resetExpiresAt").lean();
+  if (!user || (user.sessionsValidFrom && session.issuedAt < user.sessionsValidFrom.getTime())) return null;
+  return user as unknown as AppUser;
+}
+
 /** Usuario completo. Lanza si no hay sesión (usar en rutas ya protegidas). */
 export async function requireUser() {
   const session = await getSession();
-  if (!session) throw new UnauthorizedError();
-  await dbConnect();
-  const user = await User.findById(session.uid).lean();
+  const user = session && (await userOf(session));
   if (!user) throw new UnauthorizedError();
-  return user as unknown as AppUser;
+  return user;
 }
 
 /** Como requireUser, pero además exige rol admin. */
@@ -103,11 +110,10 @@ export async function requireUserPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  await dbConnect();
-  const user = await User.findById(session.uid).lean();
+  const user = await userOf(session);
   if (!user) redirect("/api/auth/logout");
 
-  return user as unknown as AppUser;
+  return user;
 }
 
 /** Página solo para admins: el resto se va al dashboard. */

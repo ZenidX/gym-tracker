@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUserPage } from "@/infrastructure/auth/auth";
 import { container } from "@/infrastructure/container";
 import type { RoutineDto } from "@/application/dtos/training/routine-dto";
-import { NewRoutineButton, RoutineActions } from "@/infrastructure/ui/routine-actions";
+import { NewRoutineButton, RoutineActions, StarterPlanButton } from "@/infrastructure/ui/routine-actions";
 import { IconChevron } from "@/infrastructure/ui/icons";
 
 export const dynamic = "force-dynamic";
@@ -56,8 +56,13 @@ export default async function MiPlanPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Mi plan</h1>
           <p className="mt-2 text-sm text-ink-300">
-            {others.length ? "Elige uno de estos para que cada día te diga qué toca." : "Crea tu primer plan."}
+            {others.length ? "Elige uno de estos para que cada día te diga qué toca." : "Empieza con uno de cuerpo entero, dos días que se alternan, o crea el tuyo."}
           </p>
+          {others.length === 0 && (
+            <div className="mt-4">
+              <StarterPlanButton />
+            </div>
+          )}
         </div>
       )}
 

@@ -25,3 +25,27 @@ jobs:
           MONGODB_URI: mongodb://build-placeholder/gym
           AUTH_SECRET: build-placeholder
       - run: npx tsc --noEmit
+
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/gym_ci
+      AUTH_SECRET: only-for-this-ci-run
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Several accounts, nobody sees anybody else's data
+        run: |
+          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js > server.log 2>&1 &
+          timeout 30 sh -c 'until curl -sf http://127.0.0.1:3000/login > /dev/null; do sleep 1; done'
+          node --test tests/e2e/accounts.mjs || { cat server.log; exit 1; }

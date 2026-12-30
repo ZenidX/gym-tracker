@@ -8,6 +8,7 @@ import { api } from "@/infrastructure/http/client";
 export function RegisterForm({ requireCode }: { requireCode: boolean }) {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "", code: "" });
+  const [accept, setAccept] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -20,7 +21,7 @@ export function RegisterForm({ requireCode }: { requireCode: boolean }) {
     setError(null);
     setLoading(true);
     try {
-      await api("/api/auth/register", { method: "POST", json: form });
+      await api("/api/auth/register", { method: "POST", json: { ...form, accept } });
       router.replace("/");
       router.refresh();
     } catch (err) {
@@ -78,6 +79,20 @@ export function RegisterForm({ requireCode }: { requireCode: boolean }) {
           <input id="code" required className="input" value={form.code} onChange={set("code")} />
         </div>
       )}
+
+      <label className="flex items-start gap-3 text-sm text-ink-300">
+        <input
+          type="checkbox" required checked={accept} onChange={(e) => setAccept(e.target.checked)}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-lime-accent"
+        />
+        <span>
+          Tengo 14 años o más y acepto la{" "}
+          <Link href="/privacidad" target="_blank" className="text-lime-accent hover:underline">
+            política de privacidad
+          </Link>
+          .
+        </span>
+      </label>
 
       {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
 

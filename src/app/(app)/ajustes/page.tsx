@@ -3,6 +3,7 @@ import { requireUserPage } from "@/infrastructure/auth/auth";
 import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
 import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models";
 import { LogoutButton } from "@/infrastructure/ui/logout-button";
+import { AccountSecurity } from "@/infrastructure/ui/account-security";
 import { SettingsForm } from "@/infrastructure/ui/settings-form";
 import { IconChevron, IconShield, IconSpark } from "@/infrastructure/ui/icons";
 
@@ -73,7 +74,13 @@ export default async function AjustesPage() {
         totalWorkouts={totalWorkouts}
       />
 
+      <AccountSecurity />
+
       <LogoutButton />
+
+      <Link href="/privacidad" className="block text-center text-xs text-ink-400 hover:underline">
+        Privacidad
+      </Link>
     </div>
   );
 }

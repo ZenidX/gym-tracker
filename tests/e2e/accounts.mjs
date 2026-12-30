@@ -1,0 +1,145 @@
+// Varias cuentas contra la app construida y un Mongo vacío: nadie ve ni toca lo
+// de otra persona. Crea y borra cuentas, así que solo corre en GitHub Actions.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+assert.ok(process.env.CI, "Solo en CI: escribe en la base de datos que tenga delante");
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+let ip = 1;
+
+class Person {
+  cookie = "";
+  ip = `10.0.0.${ip++}`;
+  constructor(name) {
+    this.name = name;
+    this.email = `${name}@example.test`;
+    this.password = `${name}-password`;
+  }
+  async call(method, path, body) {
+    const res = await fetch(BASE + path, {
+      method, redirect: "manual",
+      headers: { cookie: this.cookie, "cf-connecting-ip": this.ip, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers.getSetCookie().find((c) => c.startsWith("gym_session="));
+    if (set) this.cookie = set.split(";")[0];
+    const text = await res.text();
+    let data = text;
+    try { data = JSON.parse(text); } catch {}
+    return { status: res.status, data, text };
+  }
+  async ok(method, path, body) {
+    const r = await this.call(method, path, body);
+    assert.ok(r.status < 300, `${this.name} ${method} ${path}: ${r.status} ${r.text.slice(0, 200)}`);
+    return r.data;
+  }
+  async denied(method, path, body, codes = [403, 404]) {
+    const r = await this.call(method, path, body);
+    assert.ok(codes.includes(r.status), `${this.name} ${method} ${path}: esperaba ${codes}, llegó ${r.status}`);
+  }
+  register() {
+    return this.call("POST", "/api/auth/register", { name: this.name, email: this.email, password: this.password, accept: true });
+  }
+  login(password = this.password) {
+    return this.call("POST", "/api/auth/login", { email: this.email, password });
+  }
+}
+
+const root = new Person("root");
+const ana = new Person("ana");
+const bea = new Person("bea");
+const own = {};
+
+test("cada cual se registra y solo la primera cuenta administra", async () => {
+  assert.equal((await root.call("POST", "/api/auth/register", { name: "root", email: root.email, password: root.password })).status, 422, "sin aceptar la política no hay cuenta");
+  for (const p of [root, ana, bea]) assert.equal((await p.register()).status, 200);
+  assert.equal((await new Person("ana").register()).status, 409);
+  assert.equal((await root.ok("GET", "/api/auth/me")).role, "admin");
+  assert.equal((await ana.ok("GET", "/api/auth/me")).role, "user");
+});
+
+test("el plan de inicio queda creado y activo", async () => {
+  own.routine = (await ana.ok("POST", "/api/routines/starter")).id;
+  assert.equal((await ana.ok("GET", "/api/auth/me")).activeRoutineId, own.routine);
+  assert.deepEqual(await bea.ok("GET", "/api/routines"), []);
+});
+
+test("nadie ve ni toca lo de otra persona", async () => {
+  own.workout = (await ana.ok("POST", "/api/workouts", { routineId: own.routine, dayIndex: 0 })).id;
+  const day = await ana.ok("GET", `/api/routines/${own.routine}`);
+  own.exercise = (await ana.ok("POST", "/api/exercises", { name: "Secreto de Ana", muscleGroup: "pecho" })).id;
+  own.body = (await ana.ok("POST", "/api/body", { date: new Date().toISOString(), weightKg: 61.5 })).id;
+  await ana.ok("PATCH", `/api/workouts/${own.workout}`, {
+    status: "finalizado",
+    exercises: [{ exerciseId: day.days[0].exercises[0].exerciseId, name: "Sentadilla", sets: [{ reps: 10, weight: 20, done: true }] }],
+  });
+
+  await bea.denied("GET", `/api/workouts/${own.workout}`);
+  await bea.denied("PATCH", `/api/workouts/${own.workout}`, { title: "robado" });
+  await bea.denied("DELETE", `/api/workouts/${own.workout}`);
+  await bea.denied("GET", `/api/routines/${own.routine}`);
+  await bea.denied("PATCH", `/api/routines/${own.routine}`, { name: "robada" });
+  await bea.denied("DELETE", `/api/routines/${own.routine}`);
+  await bea.denied("POST", "/api/workouts", { routineId: own.routine, dayIndex: 0 });
+  await bea.denied("GET", `/api/exercises/${own.exercise}`);
+  await bea.denied("DELETE", `/api/exercises/${own.exercise}`);
+  await bea.denied("DELETE", `/api/body/${own.body}`);
+  await bea.denied("GET", "/api/admin/users");
+  await bea.denied("POST", `/api/admin/users/${own.routine}/reset`);
+  await bea.denied("GET", "/api/coach");
+
+  assert.equal((await bea.ok("GET", "/api/stats/exercise?id=" + day.days[0].exercises[0].exerciseId)).last, null);
+  assert.deepEqual(await bea.ok("GET", "/api/body"), []);
+  assert.ok(!(await bea.call("GET", "/api/exercises")).text.includes("Secreto de Ana"));
+  for (const path of ["/", "/historial", "/ejercicios", "/rutinas", `/historial/${own.workout}`, `/rutinas/${own.routine}`, `/ejercicios/${own.exercise}`]) {
+    const { text } = await bea.call("GET", path);
+    assert.ok(!text.includes("Secreto de Ana") && !text.includes("Cuerpo entero"), `${path} enseña algo de Ana`);
+  }
+  assert.equal((await ana.ok("GET", `/api/workouts/${own.workout}`)).title.includes("robado"), false);
+});
+
+test("sin sesión no se entra", async () => {
+  const nobody = new Person("nadie");
+  await nobody.denied("GET", "/api/workouts", undefined, [401]);
+  await nobody.denied("GET", "/", undefined, [307]);
+  assert.equal((await nobody.call("GET", "/privacidad")).status, 200);
+  assert.equal((await nobody.call("GET", "/registro")).status, 200);
+});
+
+test("cambiar la contraseña cierra las otras sesiones", async () => {
+  const phone = new Person("bea");
+  assert.equal((await phone.login()).status, 200);
+  await new Promise((r) => setTimeout(r, 1100));
+  await bea.denied("POST", "/api/auth/password", { current: "no-es-esta", next: "otra-password" });
+  await bea.ok("POST", "/api/auth/password", { current: bea.password, next: "bea-password-2" });
+  await bea.ok("GET", "/api/auth/me");
+  await phone.denied("GET", "/api/auth/me", undefined, [401]);
+  assert.equal((await phone.login()).status, 401);
+});
+
+test("el enlace de recuperación sirve una sola vez", async () => {
+  const users = await root.ok("GET", "/api/admin/users");
+  const { token } = await root.ok("POST", `/api/admin/users/${users.find((u) => u.email === bea.email).id}/reset`);
+  await bea.ok("POST", "/api/auth/reset", { token, password: "bea-password-3" });
+  await bea.denied("POST", "/api/auth/reset", { token, password: "bea-password-4" });
+  assert.equal((await bea.login("bea-password-3")).status, 200);
+});
+
+test("cada cual descarga y borra lo suyo, y nada más", async () => {
+  const { text } = await ana.call("GET", "/api/auth/account");
+  assert.ok(text.includes("Secreto de Ana") && !text.includes("passwordHash") && !text.includes(bea.email));
+  await ana.denied("DELETE", "/api/auth/account", { password: "no-es-esta" });
+  await root.denied("DELETE", "/api/auth/account", { password: root.password });
+  await ana.ok("DELETE", "/api/auth/account", { password: ana.password });
+  assert.equal((await ana.login()).status, 401);
+  const left = await root.ok("GET", "/api/admin/users");
+  assert.deepEqual(left.map((u) => u.email).sort(), [bea.email, root.email].sort());
+});
+
+test("probar contraseñas a ciegas se frena", async () => {
+  const thief = new Person("root");
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await thief.login("adivino-" + i)).status);
+  assert.equal(codes[0], 401);
+  assert.equal(codes.at(-1), 429);
+});

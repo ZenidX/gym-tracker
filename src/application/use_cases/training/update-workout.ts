@@ -38,9 +38,10 @@ export const UpdateWorkoutInputSchema = z.object({
         notes: z.string().max(500).default(""),
         suggestion: z.string().max(300).default(""),
         block: z.string().max(40).default(""),
-        sets: z.array(SetSchema).default([]),
+        sets: z.array(SetSchema).max(60).default([]),
       }),
     )
+    .max(60)
     .optional(),
 });
 

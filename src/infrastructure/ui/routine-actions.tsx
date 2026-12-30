@@ -64,6 +64,35 @@ export function NewRoutineButton() {
   );
 }
 
+/** Para quien aún no tiene plan: uno sencillo, ya activado y editable. */
+export function StarterPlanButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function start() {
+    setBusy(true);
+    setError(false);
+    try {
+      await api("/api/routines/starter", { method: "POST" });
+      router.push("/");
+      router.refresh();
+    } catch {
+      setError(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <button onClick={start} disabled={busy} className="btn-primary min-h-11 px-6">
+        {busy ? "Preparando…" : "Empezar con uno sencillo"}
+      </button>
+      {error && <p className="text-sm text-red-300">No se ha podido crear. Inténtalo otra vez.</p>}
+    </div>
+  );
+}
+
 export function RoutineActions({ id, active }: { id: string; active: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

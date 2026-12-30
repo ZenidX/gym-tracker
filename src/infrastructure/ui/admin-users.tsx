@@ -23,6 +23,7 @@ export function AdminUsers({ selfId }: { selfId: string }) {
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
 
   async function load() {
     setUsers(await api<AdminUser[]>("/api/admin/users"));
@@ -54,6 +55,19 @@ export function AdminUsers({ selfId }: { selfId: string }) {
     try {
       await api(`/api/admin/users/${u.id}`, { method: "DELETE" });
       await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function resetLink(u: AdminUser) {
+    setBusy(u.id);
+    setError(null);
+    try {
+      const { token } = await api<{ token: string }>(`/api/admin/users/${u.id}/reset`, { method: "POST" });
+      setLink({ id: u.id, url: `${location.origin}/recuperar#${token}` });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
     } finally {
@@ -108,9 +122,20 @@ export function AdminUsers({ selfId }: { selfId: string }) {
               {u.customExercises > 0 && <span className="chip">{u.customExercises} ejercicios propios</span>}
             </div>
 
-            <button onClick={() => toggleRole(u)} disabled={busy === u.id} className="btn-ghost w-full py-2 text-xs">
-              {u.role === "admin" ? "Quitar admin" : "Hacer admin"}
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => toggleRole(u)} disabled={busy === u.id} className="btn-ghost py-2 text-xs">
+                {u.role === "admin" ? "Quitar admin" : "Hacer admin"}
+              </button>
+              <button onClick={() => resetLink(u)} disabled={busy === u.id} className="btn-ghost py-2 text-xs">
+                Enlace de contraseña
+              </button>
+            </div>
+            {link?.id === u.id && (
+              <div className="space-y-1 text-xs text-ink-300">
+                <p>Pásaselo solo a {u.name}, tras comprobar que es quien dice ser. Vale 24 horas y un solo uso.</p>
+                <input readOnly value={link.url} onFocus={(e) => e.target.select()} className="input text-xs" aria-label="Enlace para cambiar la contraseña" />
+              </div>
+            )}
           </li>
         ))}
       </ul>

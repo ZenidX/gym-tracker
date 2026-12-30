@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { requireAdmin } from "@/infrastructure/auth/auth";
 import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
-import { BodyLog, Exercise, Routine, User, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { User } from "@/infrastructure/persistence/mongoose/models";
+import { container } from "@/infrastructure/container";
 import { handler, ok, fail } from "@/infrastructure/http/api";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -34,26 +35,6 @@ export const DELETE = handler(async (_req: Request, ctx: Ctx) => {
 
   if (String(admin._id) === id) return fail("No puedes borrar tu propia cuenta desde aquí", 409);
 
-  await dbConnect();
-  const target = await User.findById(id).lean();
-  if (!target) return fail("Usuario no encontrado", 404);
-
-  // Borrado en cascada: la cuenta y todo lo que cuelga de ella.
-  const [workouts, routines, bodylogs, exercises] = await Promise.all([
-    Workout.deleteMany({ userId: id }),
-    Routine.deleteMany({ userId: id }),
-    BodyLog.deleteMany({ userId: id }),
-    Exercise.deleteMany({ userId: id }),
-  ]);
-  await User.deleteOne({ _id: id });
-
-  return ok({
-    ok: true,
-    deleted: {
-      workouts: workouts.deletedCount,
-      routines: routines.deletedCount,
-      bodyLogs: bodylogs.deletedCount,
-      exercises: exercises.deletedCount,
-    },
-  });
+  if (!(await container().repos.accountRepo.deleteWithData(id))) return fail("Usuario no encontrado", 404);
+  return ok({ ok: true });
 });
