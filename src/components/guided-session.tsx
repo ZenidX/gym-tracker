@@ -14,13 +14,15 @@ type Props = {
   finishing: boolean;
   onChange: (patch: Partial<SessionSet>) => void;
   onDone: () => void;
+  onUndo: () => void;
+  onRest: () => void;
   onMove: (to: SetPosition) => void;
   onFinish: () => void;
   onShowSheet: () => void;
 };
 
 /** Una serie por pantalla: qué ejercicio, cuánto peso, cuántas veces, hecho. */
-export function GuidedSession({ exercises, position, volume, finishing, onChange, onDone, onMove, onFinish, onShowSheet }: Props) {
+export function GuidedSession({ exercises, position, volume, finishing, onChange, onDone, onUndo, onRest, onMove, onFinish, onShowSheet }: Props) {
   const order = sessionOrder(exercises);
   const doneCount = order.filter((p) => exercises[p.ex].sets[p.set].done).length;
 
@@ -89,8 +91,26 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
         <Stepper label="Repeticiones" value={set.reps} step={1} onChange={(reps) => onChange({ reps })} />
       </div>
 
-      <button onClick={onDone} className="btn-primary w-full py-5 text-xl">
-        Hecho
+      {set.done ? (
+        <div className="space-y-3">
+          <p className="text-center font-semibold text-lime-accent">Esta serie ya está hecha</p>
+          <div className="grid grid-cols-2 gap-3">
+            <button onClick={onUndo} className="btn-ghost py-4">
+              No la he hecho
+            </button>
+            <button onClick={onDone} className="btn-primary py-4">
+              Ir a la siguiente
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={onDone} className="btn-primary w-full py-5 text-xl">
+          Hecho
+        </button>
+      )}
+
+      <button onClick={onRest} className="btn-ghost w-full py-3">
+        Descansar
       </button>
 
       <div className="grid grid-cols-2 gap-3">

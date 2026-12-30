@@ -62,7 +62,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const [notes, setNotes] = useState(initial.notes);
   const [title, setTitle] = useState(initial.title);
   const [picker, setPicker] = useState(false);
-  const [rest, setRest] = useState<{ key: number; seconds: number; next: string | null } | null>(null);
+  const [rest, setRest] = useState<{ key: number; seconds: number; next: string | null; bar?: boolean } | null>(null);
   // Con un plan se entrena guiado; por libre, sobre la lista.
   const [guided, setGuided] = useState(initial.exercises.length > 0);
   const [position, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
@@ -138,6 +138,20 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       draft[exIdx].sets[setIdx] = { ...draft[exIdx].sets[setIdx], ...patch };
       return draft;
     });
+  }
+
+  /** Moverse por la sesión no corta el descanso: pasa a la barra de abajo. */
+  function moveTo(to: SetPosition) {
+    setPosition(to);
+    setRest((r) => r && { ...r, bar: true });
+  }
+
+  /** Descanso a mano. En un circuito, el que toca al cerrar la vuelta. */
+  function restNow() {
+    if (!position) return;
+    const { block, restSec, name } = exercises[position.ex];
+    const inBlock = block ? exercises.filter((e) => e.block === block).map((e) => e.restSec) : [];
+    setRest({ key: Date.now(), seconds: Math.max(restSec, ...inBlock) || 90, next: name, bar: true });
   }
 
   /** En la guía, repasar una serie ya hecha no la desmarca. */
@@ -315,7 +329,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
 
       {guided ? (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        {rest ? (
+        {rest && !rest.bar ? (
           <RestTimer key={rest.key} variant="full" seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />
         ) : (
           <GuidedSession
@@ -325,7 +339,9 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
             finishing={finishing}
             onChange={(patch) => position && updateFromHere(position, patch)}
             onDone={() => position && markDone(position)}
-            onMove={setPosition}
+            onUndo={() => position && toggleDone(position.ex, position.set)}
+            onRest={restNow}
+            onMove={moveTo}
             onFinish={finish}
             onShowSheet={() => position && setFicha(exercises[position.ex].exerciseId)}
           />
@@ -333,10 +349,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         <SessionOutline
           exercises={exercises}
           current={position}
-          onJump={(to) => {
-            setRest(null);
-            setPosition(to);
-          }}
+          onJump={moveTo}
         />
         </div>
       ) : (
@@ -587,7 +600,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
 
       <ExerciseSheet exerciseId={ficha} onClose={() => setFicha(null)} />
 
-      {rest && !guided && <RestTimer key={rest.key} seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />}
+      {rest && (rest.bar || !guided) && <RestTimer key={rest.key} seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />}
     </div>
   );
 }
