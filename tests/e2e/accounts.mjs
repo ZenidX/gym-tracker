@@ -104,6 +104,13 @@ test("la versión no cambia mientras no se despliegue", async () => {
   assert.ok((await bea.call("GET", "/")).text.includes(version), "la página y la API dicen la misma");
 });
 
+test("salir y volver a entrar", async () => {
+  await bea.ok("POST", "/api/auth/logout");
+  await bea.denied("GET", "/api/auth/me", undefined, [401]);
+  assert.equal((await bea.login()).status, 200);
+  await bea.ok("GET", "/api/auth/me");
+});
+
 test("sin sesión no se entra", async () => {
   const nobody = new Person("nadie");
   await nobody.denied("GET", "/api/workouts", undefined, [401]);

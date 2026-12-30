@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/infrastructure/ui/format";
 import { IconChart, IconDumbbell, IconList, IconSettings } from "./icons";
+import { LogoutButton } from "./logout-button";
 
 type NavItem = {
   href: string;
@@ -60,6 +61,7 @@ export function Sidebar({ userName }: { userName: string }) {
             {item.label}
           </Link>
         ))}
+        <LogoutButton className="flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100" />
       </nav>
     </aside>
   );

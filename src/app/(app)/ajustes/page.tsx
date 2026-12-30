@@ -20,7 +20,10 @@ export default async function AjustesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Ajustes</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Ajustes</h1>
+        <LogoutButton />
+      </div>
 
       {user.role === "admin" && (
         <Link href="/entrenador" className="card flex items-center justify-between gap-3 hover:border-ink-600">
@@ -75,8 +78,6 @@ export default async function AjustesPage() {
       />
 
       <AccountSecurity />
-
-      <LogoutButton />
 
       <Link href="/privacidad" className="block text-center text-xs text-ink-400 hover:underline">
         Privacidad
