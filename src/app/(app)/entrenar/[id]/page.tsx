@@ -1,9 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, Routine, Workout } from "@/lib/models";
-import { imagesForSlug } from "@/lib/exercise-media";
-import { WorkoutSession, type SessionExercise } from "@/components/workout-session";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, Routine, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { imagesForSlug } from "@/infrastructure/catalog/exercise-media";
+import { WorkoutSession, type SessionExercise } from "@/infrastructure/ui/workout-session";
 
 export const dynamic = "force-dynamic";
 

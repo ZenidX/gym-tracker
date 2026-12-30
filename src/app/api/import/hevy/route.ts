@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, Workout } from "@/lib/models";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { handler, ok, fail } from "@/lib/api";
-import { setsVolume, countWorkingSets } from "@/lib/utils";
-import { container } from "@/ddd/infrastructure/container";
-import { toCatalogName } from "@/lib/hevy-catalog-map";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { handler, ok, fail } from "@/infrastructure/http/api";
+import { setsVolume, countWorkingSets } from "@/domain/services/training/set-metrics";
+import { container } from "@/infrastructure/container";
+import { toCatalogName } from "@/infrastructure/hevy/hevy-catalog-map";
 
 const SetIn = z.object({
   reps: z.number().min(0).max(1000),

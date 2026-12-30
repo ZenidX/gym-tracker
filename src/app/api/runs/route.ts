@@ -1,6 +1,6 @@
-import { requireUser } from "@/lib/auth";
-import { handler, ok } from "@/lib/api";
-import { container } from "@/ddd/infrastructure/container";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { handler, ok } from "@/infrastructure/http/api";
+import { container } from "@/infrastructure/container";
 
 export const POST = handler(async (req: Request) => {
   const user = await requireUser();

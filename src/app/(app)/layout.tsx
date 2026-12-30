@@ -1,5 +1,5 @@
-import { requireUserPage } from "@/lib/auth";
-import { MobileHeader, Sidebar, TabBar } from "@/components/nav";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { MobileHeader, Sidebar, TabBar } from "@/infrastructure/ui/nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUserPage();

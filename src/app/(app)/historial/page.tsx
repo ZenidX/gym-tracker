@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Workout } from "@/lib/models";
-import { compactKg, formatDate, formatDuration } from "@/lib/utils";
-import { ProgressTabs } from "@/components/progress-tabs";
-import { IconChevron } from "@/components/icons";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Workout } from "@/infrastructure/persistence/mongoose/models";
+import { compactKg, formatDate, formatDuration } from "@/infrastructure/ui/format";
+import { ProgressTabs } from "@/infrastructure/ui/progress-tabs";
+import { IconChevron } from "@/infrastructure/ui/icons";
 
 export const dynamic = "force-dynamic";
 

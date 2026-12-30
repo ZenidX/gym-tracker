@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { BackLink } from "@/components/back-link";
+import { BackLink } from "@/infrastructure/ui/back-link";
 import { notFound } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Routine } from "@/lib/models";
-import { RoutineActions } from "@/components/routine-actions";
-import { RoutineEditor, type RoutineDay } from "@/components/routine-editor";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Routine } from "@/infrastructure/persistence/mongoose/models";
+import { RoutineActions } from "@/infrastructure/ui/routine-actions";
+import { RoutineEditor, type RoutineDay } from "@/infrastructure/ui/routine-editor";
 
 export const dynamic = "force-dynamic";
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { RunCoach } from "@/components/run-coach";
-import { RUN_PLAN } from "@/data/run-plan";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { RunCoach } from "@/infrastructure/ui/run-coach";
+import { RUN_PLAN } from "@/domain/value_objects/training/run-plan";
 
 export const dynamic = "force-dynamic";
 

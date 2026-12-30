@@ -1,6 +1,6 @@
-import { requireUserPage } from "@/lib/auth";
-import { BodyView } from "@/components/body-view";
-import { ProgressTabs } from "@/components/progress-tabs";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { BodyView } from "@/infrastructure/ui/body-view";
+import { ProgressTabs } from "@/infrastructure/ui/progress-tabs";
 
 export const dynamic = "force-dynamic";
 

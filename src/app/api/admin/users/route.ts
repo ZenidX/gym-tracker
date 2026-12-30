@@ -1,7 +1,7 @@
-import { requireAdmin } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { BodyLog, Exercise, Routine, User, Workout } from "@/lib/models";
-import { handler, ok } from "@/lib/api";
+import { requireAdmin } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { BodyLog, Exercise, Routine, User, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { handler, ok } from "@/infrastructure/http/api";
 
 export const GET = handler(async () => {
   await requireAdmin();

@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { BackLink } from "@/components/back-link";
+import { BackLink } from "@/infrastructure/ui/back-link";
 import { notFound } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Workout } from "@/lib/models";
-import { bestE1RM, compactKg, formatClock, formatDate, formatDuration, round, setsVolume } from "@/lib/utils";
-import { DeleteWorkoutButton } from "@/components/delete-workout-button";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Workout } from "@/infrastructure/persistence/mongoose/models";
+import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
+import { compactKg, formatClock, formatDate, formatDuration, round } from "@/infrastructure/ui/format";
+import { DeleteWorkoutButton } from "@/infrastructure/ui/delete-workout-button";
 
 export const dynamic = "force-dynamic";
 

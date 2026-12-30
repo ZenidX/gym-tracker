@@ -1,8 +1,9 @@
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Workout, BodyLog } from "@/lib/models";
-import { handler, ok } from "@/lib/api";
-import { bestE1RM, daysAgo, setsVolume, startOfWeek, weekKey } from "@/lib/utils";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Workout, BodyLog } from "@/infrastructure/persistence/mongoose/models";
+import { handler, ok } from "@/infrastructure/http/api";
+import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
+import { daysAgo, startOfWeek, weekKey } from "@/domain/services/shared/week";
 
 type SetRow = { reps: number; weight: number; done: boolean; warmup: boolean };
 type ExRow = { exerciseId: unknown; name: string; muscleGroup: string; sets: SetRow[] };

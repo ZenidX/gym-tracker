@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Workout } from "@/lib/models";
-import { BackLink } from "@/components/back-link";
-import { IconCheck, IconChevron } from "@/components/icons";
-import { RUN_PLAN, plannedSeconds, stepsFor } from "@/data/run-plan";
-import { runDayName } from "@/ddd/application/use_cases/training/log-run";
-import { cx, formatDuration } from "@/lib/utils";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Workout } from "@/infrastructure/persistence/mongoose/models";
+import { BackLink } from "@/infrastructure/ui/back-link";
+import { IconCheck, IconChevron } from "@/infrastructure/ui/icons";
+import { RUN_PLAN, plannedSeconds, stepsFor } from "@/domain/value_objects/training/run-plan";
+import { runDayName } from "@/application/use_cases/training/log-run";
+import { cx, formatDuration } from "@/infrastructure/ui/format";
 
 export const dynamic = "force-dynamic";
 

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, Routine } from "@/lib/models";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { handler, ok, fail } from "@/lib/api";
-import { toCatalogName } from "@/lib/hevy-catalog-map";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, Routine } from "@/infrastructure/persistence/mongoose/models";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { handler, ok, fail } from "@/infrastructure/http/api";
+import { toCatalogName } from "@/infrastructure/hevy/hevy-catalog-map";
 
 const Body = z.object({
   name: z.string().min(2).max(80).default("Rutina de Hevy"),

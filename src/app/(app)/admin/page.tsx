@@ -1,5 +1,5 @@
-import { requireAdminPage } from "@/lib/auth";
-import { AdminUsers } from "@/components/admin-users";
+import { requireAdminPage } from "@/infrastructure/auth/auth";
+import { AdminUsers } from "@/infrastructure/ui/admin-users";
 
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api } from "@/lib/client";
+import { api } from "@/infrastructure/http/client";
 
 function LoginForm() {
   const router = useRouter();

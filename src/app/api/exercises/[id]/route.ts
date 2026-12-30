@@ -1,9 +1,10 @@
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, Workout } from "@/lib/models";
-import { cuesForSlug, imagesFor, imagesForSlug } from "@/lib/exercise-media";
-import { bestE1RM, round, setsVolume } from "@/lib/utils";
-import { handler, ok, fail } from "@/lib/api";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { cuesForSlug, imagesFor, imagesForSlug } from "@/infrastructure/catalog/exercise-media";
+import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
+import { round } from "@/infrastructure/ui/format";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 type Ctx = { params: Promise<{ id: string }> };
 

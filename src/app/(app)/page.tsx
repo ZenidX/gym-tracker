@@ -1,7 +1,7 @@
-import { requireUserPage } from "@/lib/auth";
-import { container } from "@/ddd/infrastructure/container";
-import { TodayView } from "@/components/today-view";
-import { startOfWeek } from "@/lib/utils";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { container } from "@/infrastructure/container";
+import { TodayView } from "@/infrastructure/ui/today-view";
+import { startOfWeek } from "@/domain/services/shared/week";
 
 export const dynamic = "force-dynamic";
 

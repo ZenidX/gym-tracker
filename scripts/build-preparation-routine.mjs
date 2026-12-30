@@ -3,7 +3,7 @@
  * parejas y circuitos. Devuelve el cuerpo de POST /api/routines; los ejercicios
  * se resuelven por nombre exacto contra GET /api/exercises.
  */
-import names from "../src/data/exercise-names.json" with { type: "json" };
+import names from "../src/domain/services/catalog/exercise-names.json" with { type: "json" };
 
 const yt = (id) => `https://www.youtube.com/watch?v=${id}`;
 

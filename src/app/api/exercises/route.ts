@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, MUSCLE_GROUPS, EQUIPMENT } from "@/lib/models";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { imagesFor, imagesForSlug } from "@/lib/exercise-media";
-import { handler, ok, fail } from "@/lib/api";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, MUSCLE_GROUPS, EQUIPMENT } from "@/infrastructure/persistence/mongoose/models";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { imagesFor, imagesForSlug } from "@/infrastructure/catalog/exercise-media";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 export const GET = handler(async (req: Request) => {
   const user = await requireUser();

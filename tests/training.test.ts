@@ -1,23 +1,24 @@
+import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ExerciseRepositoryPort } from "@/ddd/application/ports/catalog/exercise-repository-port";
-import type { RoutineRepositoryPort } from "@/ddd/application/ports/training/routine-repository-port";
-import type { WorkoutRepositoryPort } from "@/ddd/application/ports/training/workout-repository-port";
-import { SessionPlanner } from "@/ddd/application/services/session-planner";
-import { AlignHistoryUseCase } from "@/ddd/application/use_cases/training/align-history";
-import { GetTodayUseCase } from "@/ddd/application/use_cases/training/get-today";
-import { LogRunUseCase } from "@/ddd/application/use_cases/training/log-run";
-import { CreateRoutineUseCase } from "@/ddd/application/use_cases/training/save-routine";
-import { StartWorkoutUseCase } from "@/ddd/application/use_cases/training/start-workout";
-import { UpdateWorkoutUseCase } from "@/ddd/application/use_cases/training/update-workout";
-import { Workout } from "@/ddd/domain/entities/training/workout";
-import type { Routine } from "@/ddd/domain/entities/training/routine";
-import { ProgressionService } from "@/ddd/domain/services/training/progression-service";
-import { nextInCycle } from "@/ddd/domain/services/training/plan-cycle-service";
-import { nextPending, sessionOrder } from "@/lib/session-order";
-import { startOfWeek } from "@/lib/utils";
+import type { ExerciseRepositoryPort } from "@/application/ports/catalog/exercise-repository-port";
+import type { RoutineRepositoryPort } from "@/application/ports/training/routine-repository-port";
+import type { WorkoutRepositoryPort } from "@/application/ports/training/workout-repository-port";
+import { SessionPlanner } from "@/application/services/session-planner";
+import { AlignHistoryUseCase } from "@/application/use_cases/training/align-history";
+import { GetTodayUseCase } from "@/application/use_cases/training/get-today";
+import { LogRunUseCase } from "@/application/use_cases/training/log-run";
+import { CreateRoutineUseCase } from "@/application/use_cases/training/save-routine";
+import { StartWorkoutUseCase } from "@/application/use_cases/training/start-workout";
+import { UpdateWorkoutUseCase } from "@/application/use_cases/training/update-workout";
+import { Workout } from "@/domain/entities/training/workout";
+import type { Routine } from "@/domain/entities/training/routine";
+import { ProgressionService } from "@/domain/services/training/progression-service";
+import { nextInCycle } from "@/domain/services/training/plan-cycle-service";
+import { nextPending, sessionOrder } from "@/domain/services/training/session-order";
+import { startOfWeek } from "@/domain/services/shared/week";
 import { buildRoutine } from "../scripts/build-preparation-routine.mjs";
-import names from "@/data/exercise-names.json";
+import names from "@/domain/services/catalog/exercise-names.json";
 
 const USER = "0".repeat(24);
 let seq = 1;
@@ -207,4 +208,16 @@ test("lo que toca sigue a lo último hecho", () => {
   assert.equal(nextInCycle(["a", "b"], []), 0);
   assert.equal(nextInCycle(["a", "b", "c"], ["x", "b", "a"]), 2);
   assert.equal(nextInCycle([], ["a"]), -1);
+});
+
+test("domain no importa nada de fuera; application solo conoce domain", () => {
+  const forbidden = {
+    domain: /from "(@\/(app|application|infrastructure)\/|next|react|mongoose)/,
+    application: /from "(@\/(app|infrastructure)\/|next|react|mongoose)/,
+  };
+  for (const [layer, bad] of Object.entries(forbidden)) {
+    const files = (readdirSync(`src/${layer}`, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
+    assert.ok(files.length > 0);
+    for (const f of files) assert.doesNotMatch(readFileSync(`src/${layer}/${f}`, "utf8"), bad, f);
+  }
 });

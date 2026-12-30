@@ -1,5 +1,5 @@
-import { clearSessionCookie } from "@/lib/auth";
-import { handler, ok } from "@/lib/api";
+import { clearSessionCookie } from "@/infrastructure/auth/auth";
+import { handler, ok } from "@/infrastructure/http/api";
 
 export const POST = handler(async () => {
   await clearSessionCookie();

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requireUserPage } from "@/lib/auth";
-import { HevyImport } from "@/components/hevy-import";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { HevyImport } from "@/infrastructure/ui/hevy-import";
 
 export const dynamic = "force-dynamic";
 

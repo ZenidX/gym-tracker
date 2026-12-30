@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { BodyLog, Exercise, Routine, User, Workout } from "@/lib/models";
-import { handler, ok, fail } from "@/lib/api";
+import { requireAdmin } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { BodyLog, Exercise, Routine, User, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 type Ctx = { params: Promise<{ id: string }> };
 

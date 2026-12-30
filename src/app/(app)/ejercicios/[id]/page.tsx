@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BackLink } from "@/components/back-link";
+import { BackLink } from "@/infrastructure/ui/back-link";
 import { notFound } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise, Workout } from "@/lib/models";
-import { cuesForSlug, imagesFor, imagesForSlug, mediaFor } from "@/lib/exercise-media";
-import { bestE1RM, formatDate, round, setsVolume } from "@/lib/utils";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { cuesForSlug, imagesFor, imagesForSlug, mediaFor } from "@/infrastructure/catalog/exercise-media";
+import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
+import { formatDate, round } from "@/infrastructure/ui/format";
 
 export const dynamic = "force-dynamic";
 

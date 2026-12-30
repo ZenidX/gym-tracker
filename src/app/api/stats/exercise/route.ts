@@ -1,8 +1,8 @@
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Workout } from "@/lib/models";
-import { handler, ok, fail } from "@/lib/api";
-import { bestE1RM, setsVolume } from "@/lib/utils";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Workout } from "@/infrastructure/persistence/mongoose/models";
+import { handler, ok, fail } from "@/infrastructure/http/api";
+import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
 
 type SetRow = { reps: number; weight: number; done: boolean; warmup: boolean };
 

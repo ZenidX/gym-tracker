@@ -1,9 +1,9 @@
-import { requireUserPage } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { Exercise } from "@/lib/models";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { imagesFor, imagesForSlug } from "@/lib/exercise-media";
-import { ExerciseGallery } from "@/components/exercise-gallery";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { Exercise } from "@/infrastructure/persistence/mongoose/models";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { imagesFor, imagesForSlug } from "@/infrastructure/catalog/exercise-media";
+import { ExerciseGallery } from "@/infrastructure/ui/exercise-gallery";
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireUserPage } from "@/lib/auth";
-import { CoachChat } from "@/components/coach-chat";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { CoachChat } from "@/infrastructure/ui/coach-chat";
 
 export const dynamic = "force-dynamic";
 

@@ -15,19 +15,26 @@ Multiusuario con login propio (no va detrás de tinyauth).
 
 ```
 src/
-  app/
+  app/                         lo que Next obliga a tener aquí: páginas y API
     login|registro/            público
-    (app)/                     shell con sesión: dashboard, entrenar, rutinas,
-                               historial, progreso, cuerpo, ajustes
-    api/                       auth, exercises, routines, workouts, body, stats
-  components/                  UI (sesión en vivo, editor de rutinas, gráficas…)
-  lib/                         db, models, auth, queries, utils, catálogo
-  proxy.ts                     protege todo salvo login/registro
+    (app)/                     shell con sesión: hoy, entrenar, rutinas, historial…
+    api/                       auth, exercises, routines, workouts, runs, stats…
+  domain/                      reglas del entrenamiento; no importa nada de fuera
+  application/                 casos de uso y puertos; solo conoce domain
+  infrastructure/              todo lo que toca el exterior
+    ui/                        componentes de React y formatos de pantalla
+    http/                      respuestas de la API y cliente del navegador
+    auth/                      sesión y permisos
+    persistence/mongoose/      conexión, esquemas y repositorios
+    catalog/                   catálogo de ejercicios, fotos y siembra
+    hevy/                      importador
+    container.ts               qué adaptador implementa cada puerto
+  proxy.ts                     protege todo salvo login/registro (lo exige Next)
 ```
 
 ### Funcionalidad menos obvia
 
-- **Progresión automática** (`src/lib/progression.ts`): doble progresión. Al cargar
+- **Progresión automática** (`src/domain/services/training/progression-service.ts`): doble progresión. Al cargar
   una sesión desde rutina, cada ejercicio se prellena mirando las dos últimas veces
   que se hizo: si se cerraron todas las series en el tope del rango sube el peso
   (salto según carga: 1 / 2,5 / 5 kg), si se está dentro del rango pide una
@@ -35,7 +42,7 @@ src/
   descarga del 10%. La razón se guarda en `suggestion` y se muestra en la sesión.
 - **Catálogo de ejercicios**: los **873** de
   [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense,
-  dominio público), con sus nombres originales en inglés. `src/data/catalog.json`
+  dominio público), con sus nombres originales en inglés. `src/infrastructure/catalog/catalog.json`
   los trae normalizados a la taxonomía de la app (17 grupos musculares, equipo,
   categoría, nivel, mecánica) y `catalog-seed.ts` los siembra por `slug`. Subir
   `CATALOG_VERSION` fuerza la re-siembra.
@@ -62,7 +69,7 @@ src/
     `/app/public/media/ejercicios` (ver `compose.yml`). Para repoblarlas:
     `curl` de cada ruta de `images[]` contra
     `raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/`.
-- **Importador de Hevy** (`src/lib/hevy.ts`): parsea el CSV de exportación (una
+- **Importador de Hevy** (`src/infrastructure/hevy/hevy.ts`): parsea el CSV de exportación (una
   fila por serie, fechas tipo `22 Dec 2025, 08:00`), mapea nombres al catálogo en
   español y crea como propios los que no reconoce. Idempotente por
   `(usuario, startedAt)`. Además reconstruye rutinas: Hevy no las exporta, pero
@@ -77,7 +84,7 @@ src/
   sesiones de Hevy al formato del plan (día, nombres y circuitos) sin tocar
   series, cargas ni fechas. `?dryRun=1` lo ensaya. Se aplica solo al importar.
 - **Sesión guiada**: una serie por pantalla; el orden sale de
-  `src/lib/session-order.ts`. Al lado, toda la sesión.
+  `src/domain/services/training/session-order.ts`. Al lado, toda la sesión.
 - **Menú**: Hoy, Mi plan y Progreso (con historial y medidas); el resto, en Ajustes.
 - **Circuitos**: los ejercicios seguidos con el mismo `block` se hacen uno tras
   otro; el descanso de cada uno manda (15 s entre ejercicios, 2 min al cerrar la
@@ -86,7 +93,7 @@ src/
   al principio de la sesión. No se registra.
 - **Vuelta tras un parón**: con 4 semanas sin hacer un ejercicio se propone el
   85 % de la última carga, y con 8 o más, el 70 %.
-- **Carrera** (`/carrera`, plan en `src/data/run-plan.ts`): 12 sesiones por
+- **Carrera** (`/carrera`, plan en `src/domain/value_objects/training/run-plan.ts`): 12 sesiones por
   intervalos. Se guardan ya terminadas (`POST /api/runs`), aunque haya una sesión
   de fuerza abierta. Una carrera a medias queda en el historial, pero no marca el
   día como hecho.
@@ -128,13 +135,13 @@ Ficheros en `agent/`: `Dockerfile`, `compose.yml`, `worker.sh`, `turno.sh`,
 ## Arquitectura (DDD hexagonal, en migración)
 
 Desde el 22-ago-2026 el backend se está pasando a DDD con la convención de
-CoorDUAL/Pactum: `src/ddd/{domain,application,infrastructure}`, entidades con
+CoorDUAL/Pactum: `src/{domain,application,infrastructure}`, entidades con
 constructor privado + `create()`/`reconstitute()`, **datos en snake_case y
 métodos en camelCase**, puertos `…RepositoryPort` y casos de uso con
 dependencias inyectadas.
 
 ```
-src/ddd/
+src/
   domain/          entities/<bc>/  value_objects/<bc>/  services/<bc>/
   application/     use_cases/<bc>/  ports/<bc>/  dtos/<bc>/  errors.ts
   infrastructure/  persistence/mongoose/  container.ts
@@ -184,7 +191,7 @@ pase. Si tocas rutinas por script, hazlo por la API o genera tú los `_id`.
 | `bodylogs` | un registro por día: peso, % graso, medidas |
 
 El catálogo se siembra solo (idempotente) al primer login/registro: añadir entradas
-en `src/lib/exercise-catalog.ts` y reiniciar basta.
+en `src/infrastructure/catalog/catalog.json` y reiniciar basta.
 
 ## Desarrollo
 

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
-import { dbConnect } from "@/lib/db";
-import { BodyLog } from "@/lib/models";
-import { handler, ok, fail } from "@/lib/api";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { BodyLog } from "@/infrastructure/persistence/mongoose/models";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 export const GET = handler(async (req: Request) => {
   const user = await requireUser();

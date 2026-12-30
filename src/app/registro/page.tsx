@@ -1,4 +1,4 @@
-import { RegisterForm } from "@/components/register-form";
+import { RegisterForm } from "@/infrastructure/ui/register-form";
 
 export const dynamic = "force-dynamic";
 

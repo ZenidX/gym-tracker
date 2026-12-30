@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { requireUserPage } from "@/lib/auth";
-import { container } from "@/ddd/infrastructure/container";
-import type { RoutineDto } from "@/ddd/application/dtos/training/routine-dto";
-import { NewRoutineButton, RoutineActions } from "@/components/routine-actions";
-import { IconChevron } from "@/components/icons";
+import { requireUserPage } from "@/infrastructure/auth/auth";
+import { container } from "@/infrastructure/container";
+import type { RoutineDto } from "@/application/dtos/training/routine-dto";
+import { NewRoutineButton, RoutineActions } from "@/infrastructure/ui/routine-actions";
+import { IconChevron } from "@/infrastructure/ui/icons";
 
 export const dynamic = "force-dynamic";
 

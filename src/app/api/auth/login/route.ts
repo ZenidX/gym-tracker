@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { dbConnect } from "@/lib/db";
-import { User } from "@/lib/models";
-import { verifyPassword, signSession, setSessionCookie } from "@/lib/auth";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { handler, ok, fail } from "@/lib/api";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { User } from "@/infrastructure/persistence/mongoose/models";
+import { verifyPassword, signSession, setSessionCookie } from "@/infrastructure/auth/auth";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 const Body = z.object({
   email: z.string().email("Email no válido"),

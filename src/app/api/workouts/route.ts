@@ -1,9 +1,9 @@
 // Borde HTTP del BC training: traduce petición → caso de uso → DTO.
 // Ninguna regla vive aquí.
 
-import { requireUser } from "@/lib/auth";
-import { handler, ok } from "@/lib/api";
-import { container } from "@/ddd/infrastructure/container";
+import { requireUser } from "@/infrastructure/auth/auth";
+import { handler, ok } from "@/infrastructure/http/api";
+import { container } from "@/infrastructure/container";
 
 export const GET = handler(async (req: Request) => {
   const user = await requireUser();

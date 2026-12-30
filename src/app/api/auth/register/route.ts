@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { dbConnect } from "@/lib/db";
-import { User } from "@/lib/models";
-import { hashPassword, signSession, setSessionCookie } from "@/lib/auth";
-import { ensureCatalog } from "@/lib/catalog-seed";
-import { handler, ok, fail } from "@/lib/api";
+import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
+import { User } from "@/infrastructure/persistence/mongoose/models";
+import { hashPassword, signSession, setSessionCookie } from "@/infrastructure/auth/auth";
+import { ensureCatalog } from "@/infrastructure/catalog/catalog-seed";
+import { handler, ok, fail } from "@/infrastructure/http/api";
 
 const Body = z.object({
   name: z.string().min(2, "Nombre demasiado corto").max(60),
