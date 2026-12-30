@@ -87,6 +87,30 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
 
   const dirty = useRef(false);
 
+  /* El descanso va por su cuenta: su hora de fin sobrevive a recargar o salir. */
+  const restKey = `gym:rest:${initial.id}`;
+  const restReady = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(restKey) ?? "null");
+      if (saved?.endsAt > Date.now()) setRest(saved);
+    } catch {
+      // sin almacenamiento: el reloj vive solo en esta página
+    }
+  }, [restKey]);
+  useEffect(() => {
+    if (!restReady.current) {
+      restReady.current = true;
+      return;
+    }
+    try {
+      if (rest) localStorage.setItem(restKey, JSON.stringify(rest));
+      else localStorage.removeItem(restKey);
+    } catch {
+      // ídem
+    }
+  }, [rest, restKey]);
+
   /* Al volver a un entreno empezado, la lista se abre por donde ibas. */
   const resumeAt = useRef<HTMLDivElement>(null);
   useEffect(() => {
