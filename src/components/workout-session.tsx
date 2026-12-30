@@ -56,6 +56,12 @@ const emptySet = (from?: SessionSet): SessionSet => ({
   warmup: false,
 });
 
+/** Lo que se hizo en esa misma serie la última vez. */
+function previousSet(last: { reps: number; weight: number } | undefined, warmup: boolean) {
+  if (!last || warmup) return "—";
+  return last.weight > 0 ? `${last.weight.toLocaleString("es-ES")} × ${last.reps}` : `× ${last.reps}`;
+}
+
 export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const router = useRouter();
   const [exercises, setExercises] = useState<SessionExercise[]>(initial.exercises);
@@ -63,8 +69,8 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const [title, setTitle] = useState(initial.title);
   const [picker, setPicker] = useState(false);
   const [rest, setRest] = useState<{ key: number; seconds: number; next: string | null; bar?: boolean } | null>(null);
-  // Con un plan se entrena guiado; por libre, sobre la lista.
-  const [guided, setGuided] = useState(initial.exercises.length > 0);
+  // Se entrena sobre la lista, con todas las series a la vista; la guía es opcional.
+  const [guided, setGuided] = useState(false);
   const [position, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
   const [elapsed, setElapsed] = useState(0);
   // Foto desplegada, una a la vez: la necesitas la primera vez que haces un
@@ -74,9 +80,15 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const [ficha, setFicha] = useState<string | null>(null);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [finishing, setFinishing] = useState(false);
-  const [history, setHistory] = useState<Record<string, { topWeight: number; topReps: number; date: string } | null>>({});
+  const [history, setHistory] = useState<Record<string, { reps: number; weight: number }[]>>({});
 
   const dirty = useRef(false);
+
+  /* Al volver a un entreno empezado, la lista se abre por donde ibas. */
+  const resumeAt = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (initial.exercises.some((e) => e.sets.some((s) => s.done))) resumeAt.current?.scrollIntoView({ block: "start" });
+  }, [initial.exercises]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* Cronómetro de la sesión */
@@ -93,9 +105,9 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     const missing = exercises.map((e) => e.exerciseId).filter((id) => !(id in history));
     if (missing.length === 0) return;
     for (const id of missing) {
-      setHistory((h) => ({ ...h, [id]: null }));
-      api<{ last: { topWeight: number; topReps: number; date: string } | null }>(`/api/stats/exercise?id=${id}`)
-        .then((r) => setHistory((h) => ({ ...h, [id]: r.last })))
+      setHistory((h) => ({ ...h, [id]: [] }));
+      api<{ lastSets: { reps: number; weight: number }[] }>(`/api/stats/exercise?id=${id}`)
+        .then((r) => setHistory((h) => ({ ...h, [id]: r.lastSets })))
         .catch(() => {});
     }
   }, [exercises, history]);
@@ -147,9 +159,8 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   }
 
   /** Descanso a mano. En un circuito, el que toca al cerrar la vuelta. */
-  function restNow() {
-    if (!position) return;
-    const { block, restSec, name } = exercises[position.ex];
+  function restNow(exIdx: number) {
+    const { block, restSec, name } = exercises[exIdx];
     const inBlock = block ? exercises.filter((e) => e.block === block).map((e) => e.restSec) : [];
     setRest({ key: Date.now(), seconds: Math.max(restSec, ...inBlock) || 90, next: name, bar: true });
   }
@@ -278,6 +289,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const allSets = exercises.flatMap((e) => e.sets);
   const volume = setsVolume(allSets);
   const doneSets = allSets.filter((s) => s.done && !s.warmup).length;
+  const resumeIdx = initial.exercises.findIndex((e) => e.sets.some((s) => !s.done));
 
   return (
     <div className={"space-y-4"}>
@@ -327,6 +339,24 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         </details>
       )}
 
+      {exercises.length > 0 && (
+        <div role="group" aria-label="Cómo ver la sesión" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-850 p-1">
+          {[false, true].map((mode) => (
+            <button
+              key={String(mode)}
+              onClick={() => (mode ? openGuide() : setGuided(false))}
+              aria-pressed={guided === mode}
+              className={cx(
+                "min-h-10 rounded-lg text-sm font-semibold",
+                guided === mode ? "bg-ink-700 text-ink-100" : "text-ink-400 hover:text-ink-100",
+              )}
+            >
+              {mode ? "Serie a serie" : "Todas las series"}
+            </button>
+          ))}
+        </div>
+      )}
+
       {guided ? (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {rest && !rest.bar ? (
@@ -340,7 +370,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
             onChange={(patch) => position && updateFromHere(position, patch)}
             onDone={() => position && markDone(position)}
             onUndo={() => position && toggleDone(position.ex, position.set)}
-            onRest={restNow}
+            onRest={() => position && restNow(position.ex)}
             onMove={moveTo}
             onFinish={finish}
             onShowSheet={() => position && setFicha(exercises[position.ex].exerciseId)}
@@ -365,7 +395,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         const { note, video } = splitNotes(ex.notes);
 
         return (
-        <div key={clave} className="space-y-2">
+        <div key={clave} ref={exIdx === resumeIdx ? resumeAt : undefined} className="scroll-mt-36 space-y-2 md:scroll-mt-24">
         {startsBlock && (
           <div className="px-1 pt-2">
             <div className="text-sm font-bold text-lime-accent">{ex.block}</div>
@@ -411,15 +441,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
               >
                 {ex.name}
               </button>
-              <div className="text-xs text-ink-400">
-                <span className="capitalize">{ex.muscleGroup}</span>
-                {history[ex.exerciseId] && (
-                  <>
-                    {" · "}
-                    última: {history[ex.exerciseId]!.topWeight} kg × {history[ex.exerciseId]!.topReps}
-                  </>
-                )}
-              </div>
+              <div className="text-xs capitalize text-ink-400">{ex.muscleGroup}</div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <label className="flex items-center gap-1 text-xs text-ink-400">
@@ -461,11 +483,12 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
           )}
 
           <div className="space-y-1.5">
-            <div className="grid grid-cols-[28px_1fr_1fr_52px_40px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+            <div className="grid grid-cols-[28px_64px_1fr_1fr_44px] sm:grid-cols-[28px_84px_1fr_1fr_52px_44px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
               <span>#</span>
-              <span>kg</span>
-              <span>reps</span>
-              <span>rpe</span>
+              <span>última vez</span>
+              <span className="text-center">kg</span>
+              <span className="text-center">reps</span>
+              <span className="hidden text-center sm:block">rpe</span>
               <span />
             </div>
 
@@ -473,8 +496,8 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
               <div
                 key={setIdx}
                 className={cx(
-                  "grid grid-cols-[28px_1fr_1fr_52px_40px] items-center gap-2 rounded-xl px-1 py-1",
-                  set.done && "bg-lime-accent/5",
+                  "grid grid-cols-[28px_64px_1fr_1fr_44px] sm:grid-cols-[28px_84px_1fr_1fr_52px_44px] items-center gap-2 rounded-xl px-1 py-1",
+                  set.done && "bg-lime-accent/10",
                 )}
               >
                 <button
@@ -493,23 +516,31 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                   {set.warmup ? "W" : setIdx + 1}
                 </button>
 
+                <span className="whitespace-nowrap text-xs tabular-nums text-ink-400">
+                  {previousSet(history[ex.exerciseId]?.[ex.sets.slice(0, setIdx).filter((s) => !s.warmup).length], set.warmup)}
+                </span>
+
                 <input
                   type="number"
                   inputMode="decimal"
-                  step="0.5"
+                  step="any"
+                  aria-label={`Kilos, serie ${setIdx + 1} de ${ex.name}`}
+                  onFocus={(e) => e.target.select()}
                   value={set.weight || ""}
                   placeholder="0"
                   onChange={(e) => updateSet(exIdx, setIdx, { weight: Number(e.target.value) || 0 })}
-                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-center text-sm"
+                  className="h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-base font-semibold tabular-nums"
                 />
 
                 <input
                   type="number"
                   inputMode="numeric"
+                  aria-label={`Repeticiones, serie ${setIdx + 1} de ${ex.name}`}
+                  onFocus={(e) => e.target.select()}
                   value={set.reps || ""}
                   placeholder="0"
                   onChange={(e) => updateSet(exIdx, setIdx, { reps: Number(e.target.value) || 0 })}
-                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-center text-sm"
+                  className="h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-base font-semibold tabular-nums"
                 />
 
                 <input
@@ -520,19 +551,20 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                   value={set.rpe ?? ""}
                   placeholder="—"
                   onChange={(e) => updateSet(exIdx, setIdx, { rpe: e.target.value ? Number(e.target.value) : null })}
-                  className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-sm"
+                  className="hidden h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-sm sm:block"
                 />
 
                 <div className="flex items-center justify-end gap-0.5">
                   <button
                     onClick={() => toggleDone(exIdx, setIdx)}
                     className={cx(
-                      "flex h-9 w-9 items-center justify-center rounded-lg border transition-colors",
+                      "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors",
                       set.done
                         ? "border-lime-accent bg-lime-accent text-ink-950"
                         : "border-ink-700 bg-ink-900 text-ink-400",
                     )}
-                    aria-label="Marcar serie"
+                    aria-label={`Serie ${setIdx + 1} de ${ex.name} hecha`}
+                    aria-pressed={set.done}
                   >
                     <IconCheck className="h-4 w-4" />
                   </button>
@@ -545,6 +577,9 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
             <button onClick={() => addSet(exIdx)} className="btn-ghost flex-1 py-2 text-xs">
               <IconPlus className="h-4 w-4" />
               Serie
+            </button>
+            <button onClick={() => restNow(exIdx)} className="btn-ghost flex-1 py-2 text-xs">
+              Descansar
             </button>
             {ex.sets.length > 0 && (
               <button onClick={() => removeSet(exIdx, ex.sets.length - 1)} className="btn-ghost px-3 py-2 text-xs">
@@ -563,12 +598,6 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         Añadir ejercicio
       </button>
         </>
-      )}
-
-      {exercises.length > 0 && (
-        <button onClick={() => (guided ? setGuided(false) : openGuide())} className="btn-ghost w-full py-3">
-          {guided ? "Cambiar ejercicios o series" : "Volver a un ejercicio cada vez"}
-        </button>
       )}
 
       {!guided && (

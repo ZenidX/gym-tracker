@@ -47,7 +47,7 @@ export const GET = handler(async (req: Request) => {
 
   const last = points.at(-1) ?? null;
   const lastSets = last
-    ? ((workouts.at(-1)?.exercises ?? []).find(
+    ? ((workouts.find((w) => String(w._id) === last.workoutId)?.exercises ?? []).find(
         (e: { exerciseId: unknown }) => String(e.exerciseId) === exerciseId,
       ) as { sets: SetRow[] } | undefined)?.sets ?? []
     : [];
@@ -55,7 +55,7 @@ export const GET = handler(async (req: Request) => {
   return ok({
     points,
     last,
-    lastSets: lastSets.filter((s) => !s.warmup).map((s) => ({ reps: s.reps, weight: s.weight })),
+    lastSets: lastSets.filter((s) => s.done && !s.warmup).map((s) => ({ reps: s.reps, weight: s.weight })),
     best: points.reduce((m, p) => (p.e1rm > m ? p.e1rm : m), 0),
   });
 });
