@@ -1,11 +1,14 @@
 import { requireUserPage } from "@/infrastructure/auth/auth";
+import { appVersion } from "@/infrastructure/http/version";
 import { MobileHeader, Sidebar, TabBar } from "@/infrastructure/ui/nav";
+import { UpdateNotice } from "@/infrastructure/ui/update-notice";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUserPage();
 
   return (
     <div className="flex min-h-dvh">
+      <UpdateNotice current={appVersion()} />
       <Sidebar userName={user.name} />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileHeader />

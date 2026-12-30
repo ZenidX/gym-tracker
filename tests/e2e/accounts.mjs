@@ -98,6 +98,12 @@ test("nadie ve ni toca lo de otra persona", async () => {
   assert.equal((await ana.ok("GET", `/api/workouts/${own.workout}`)).title.includes("robado"), false);
 });
 
+test("la versión no cambia mientras no se despliegue", async () => {
+  const { version } = await bea.ok("GET", "/api/version");
+  assert.equal((await bea.ok("GET", "/api/version")).version, version);
+  assert.ok((await bea.call("GET", "/")).text.includes(version), "la página y la API dicen la misma");
+});
+
 test("sin sesión no se entra", async () => {
   const nobody = new Person("nadie");
   await nobody.denied("GET", "/api/workouts", undefined, [401]);
