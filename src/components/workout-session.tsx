@@ -68,10 +68,13 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const [notes, setNotes] = useState(initial.notes);
   const [title, setTitle] = useState(initial.title);
   const [picker, setPicker] = useState(false);
-  const [rest, setRest] = useState<{ key: number; seconds: number; next: string | null; bar?: boolean } | null>(null);
-  // Se entrena sobre la lista, con todas las series a la vista; la guía es opcional.
+  const [rest, setRest] = useState<{ endsAt: number; next: string | null; floating?: boolean } | null>(null);
+  // En pantalla ancha se ven a la vez la serie que toca y la lista. En el móvil
+  // no caben: se entrena sobre la lista y la guía es opcional.
   const [guided, setGuided] = useState(false);
-  const [position, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
+  const [chosen, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
+  // La serie elegida puede haberse borrado, o haber series nuevas tras acabar.
+  const position = chosen && exercises[chosen.ex]?.sets[chosen.set] ? chosen : nextPending(exercises, null);
   const [elapsed, setElapsed] = useState(0);
   // Foto desplegada, una a la vez: la necesitas la primera vez que haces un
   // ejercicio, y el resto de la sesión estorba scroll.
@@ -152,17 +155,21 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     });
   }
 
-  /** Moverse por la sesión no corta el descanso: pasa a la barra de abajo. */
+  /** Moverse por la sesión no corta el descanso: el reloj se queda flotando. */
   function moveTo(to: SetPosition) {
     setPosition(to);
-    setRest((r) => r && { ...r, bar: true });
+    setRest((r) => r && { ...r, floating: true });
+  }
+
+  function startRest(seconds: number, next: string | null) {
+    setRest({ endsAt: Date.now() + seconds * 1000, next });
   }
 
   /** Descanso a mano. En un circuito, el que toca al cerrar la vuelta. */
   function restNow(exIdx: number) {
     const { block, restSec, name } = exercises[exIdx];
     const inBlock = block ? exercises.filter((e) => e.block === block).map((e) => e.restSec) : [];
-    setRest({ key: Date.now(), seconds: Math.max(restSec, ...inBlock) || 90, next: name, bar: true });
+    startRest(Math.max(restSec, ...inBlock) || 90, name);
   }
 
   /** En la guía, repasar una serie ya hecha no la desmarca. */
@@ -180,8 +187,10 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       const next = upcoming ? exercises[upcoming.ex].name : null;
       const restSec = exercises[exIdx].restSec ?? 90;
       // Tras la última serie no hay nada para lo que descansar.
-      if (restSec > 0 && upcoming) setRest({ key: Date.now(), seconds: restSec, next });
+      if (restSec > 0 && upcoming) startRest(restSec, next);
       navigator.vibrate?.(30);
+    } else {
+      setPosition({ ex: exIdx, set: setIdx });
     }
   }
 
@@ -340,7 +349,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       )}
 
       {exercises.length > 0 && (
-        <div role="group" aria-label="Cómo ver la sesión" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-850 p-1">
+        <div role="group" aria-label="Cómo ver la sesión" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-850 p-1 lg:hidden">
           {[false, true].map((mode) => (
             <button
               key={String(mode)}
@@ -357,33 +366,42 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         </div>
       )}
 
-      {guided ? (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        {rest && !rest.bar ? (
-          <RestTimer key={rest.key} variant="full" seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />
-        ) : (
-          <GuidedSession
-            exercises={exercises}
-            position={position}
-            volume={volume}
-            finishing={finishing}
-            onChange={(patch) => position && updateFromHere(position, patch)}
-            onDone={() => position && markDone(position)}
-            onUndo={() => position && toggleDone(position.ex, position.set)}
-            onRest={() => position && restNow(position.ex)}
-            onMove={moveTo}
-            onFinish={finish}
-            onShowSheet={() => position && setFicha(exercises[position.ex].exerciseId)}
-          />
-        )}
-        <SessionOutline
-          exercises={exercises}
-          current={position}
-          onJump={moveTo}
-        />
+      <div className={cx(exercises.length > 0 && "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
+      {exercises.length > 0 && (
+        <div className={cx("space-y-6 lg:sticky lg:top-24", !guided && !rest && "hidden lg:block")}>
+          {rest && (
+            <RestTimer
+              endsAt={rest.endsAt}
+              next={rest.next}
+              floating={!guided || !!rest.floating}
+              onExtend={() => setRest((r) => r && { ...r, endsAt: r.endsAt + 30_000 })}
+              onDone={() => setRest(null)}
+            />
+          )}
+          <div className={cx((!guided || (rest && !rest.floating)) && "hidden", rest ? "lg:hidden" : "lg:block")}>
+            <GuidedSession
+              exercises={exercises}
+              position={position}
+              volume={volume}
+              finishing={finishing}
+              onChange={(patch) => position && updateFromHere(position, patch)}
+              onDone={() => position && markDone(position)}
+              onUndo={() => position && toggleDone(position.ex, position.set)}
+              onRest={() => position && restNow(position.ex)}
+              onMove={moveTo}
+              onFinish={finish}
+              onShowSheet={() => position && setFicha(exercises[position.ex].exerciseId)}
+            />
+          </div>
+          {guided && (
+            <div className="lg:hidden">
+              <SessionOutline exercises={exercises} current={position} onJump={moveTo} />
+            </div>
+          )}
         </div>
-      ) : (
-        <>
+      )}
+
+      <div className={cx("min-w-0 space-y-4", guided && "hidden lg:block")}>
       {exercises.length === 0 && (
         <p className="card text-sm text-ink-400">Añade el primer ejercicio para empezar.</p>
       )}
@@ -436,7 +454,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
               <button
                 type="button"
                 onClick={() => setFicha(ex.exerciseId)}
-                className="block max-w-full truncate text-left font-semibold hover:text-lime-accent"
+                className="block text-left font-semibold hover:text-lime-accent"
                 title="Ver la ficha sin salir del entrenamiento"
               >
                 {ex.name}
@@ -495,9 +513,11 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
             {ex.sets.map((set, setIdx) => (
               <div
                 key={setIdx}
+                onFocus={(e) => e.target instanceof HTMLInputElement && setPosition({ ex: exIdx, set: setIdx })}
                 className={cx(
                   "grid grid-cols-[28px_64px_1fr_1fr_44px] sm:grid-cols-[28px_84px_1fr_1fr_52px_44px] items-center gap-2 rounded-xl px-1 py-1",
                   set.done && "bg-lime-accent/10",
+                  position?.ex === exIdx && position.set === setIdx && "ring-1 ring-lime-accent/60",
                 )}
               >
                 <button
@@ -597,11 +617,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         <IconPlus className="h-5 w-5" />
         Añadir ejercicio
       </button>
-        </>
-      )}
 
-      {!guided && (
-      <>
       <div className="card">
         <label className="label" htmlFor="notas">
           Notas de la sesión
@@ -622,14 +638,15 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       <button onClick={() => discard()} className="btn-danger w-full">
         Descartar entrenamiento
       </button>
-      </>
-      )}
+      </div>
+      </div>
+
+      {/* Hueco para que el reloj flotante no tape el final. */}
+      {rest && <div className="h-32 lg:hidden" />}
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={addExercise} />
 
       <ExerciseSheet exerciseId={ficha} onClose={() => setFicha(null)} />
-
-      {rest && (rest.bar || !guided) && <RestTimer key={rest.key} seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />}
     </div>
   );
 }

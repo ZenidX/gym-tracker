@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatClock } from "@/lib/utils";
-import { IconTimer } from "./icons";
+import { cx, formatClock } from "@/lib/utils";
 
 type Props = {
-  seconds: number;
+  /** Hora de fin, en ms: vive en la sesión para no reiniciarse al cambiar de vista. */
+  endsAt: number;
   /** Lo que viene después del descanso. */
   next?: string | null;
+  /** En el móvil, flota sobre la lista; en pantalla ancha siempre va en su columna. */
+  floating?: boolean;
+  onExtend: () => void;
   onDone: () => void;
-  /** "full": pantalla propia en la sesión guiada. "bar": barra sobre la lista. */
-  variant?: "bar" | "full";
 };
 
 /**
  * Cuenta atrás de descanso. Suena y vibra al terminar. Se calcula contra la hora
  * de fin, no contando segundos: si el móvil frena la página, no se alarga.
  */
-export function RestTimer({ seconds, next, onDone, variant = "bar" }: Props) {
-  const [endsAt, setEndsAt] = useState(() => Date.now() + seconds * 1000);
+export function RestTimer({ endsAt, next, floating = false, onExtend, onDone }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const finished = useRef(false);
   const onDoneRef = useRef(onDone);
@@ -41,46 +41,35 @@ export function RestTimer({ seconds, next, onDone, variant = "bar" }: Props) {
     onDoneRef.current();
   }, [left]);
 
-  const extend = () => setEndsAt((v) => v + 30_000);
-
-  if (variant === "full") {
-    return (
-      <div className="space-y-6 py-6 text-center">
-        <p className="text-lg text-ink-300">Descansa</p>
-        <div role="timer" className="text-8xl font-black tabular-nums text-lime-accent">
+  return (
+    <div
+      className={cx(
+        "text-center",
+        floating
+          ? "fixed inset-x-3 bottom-[76px] z-40 mx-auto grid max-w-lg grid-cols-[1fr_auto] items-center gap-x-4 rounded-2xl border border-lime-accent/40 bg-ink-850 px-4 py-3 shadow-lg md:bottom-6 lg:static lg:block lg:max-w-none lg:space-y-6 lg:border-0 lg:bg-transparent lg:px-0 lg:py-6 lg:shadow-none"
+          : "space-y-6 py-6",
+      )}
+    >
+      <div className="min-w-0">
+        <p className={cx("text-lg text-ink-300", floating && "hidden lg:block")}>Descansa</p>
+        <div
+          role="timer"
+          className={cx("font-black tabular-nums text-lime-accent", floating ? "text-6xl lg:mt-6 lg:text-8xl" : "mt-6 text-8xl")}
+        >
           {formatClock(left)}
         </div>
         {next && (
-          <p className="text-ink-300">
+          <p className={cx("text-ink-300", floating ? "truncate text-xs lg:mt-6 lg:text-base" : "mt-6")}>
             Después: <span className="font-semibold text-ink-100">{next}</span>
           </p>
         )}
-        <button onClick={onDone} className="btn-primary w-full py-5 text-lg">
+      </div>
+      <div className={cx("grid", floating ? "gap-2 lg:gap-3" : "gap-3")}>
+        <button onClick={onDone} className={cx("btn-primary w-full", floating ? "py-3 lg:py-5 lg:text-lg" : "py-5 text-lg")}>
           Seguir ya
         </button>
-        <button onClick={extend} className="btn-ghost w-full py-3">
-          30 segundos más
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="fixed inset-x-0 bottom-[68px] z-40 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-2xl border border-lime-accent/40 bg-ink-850 px-4 py-3 shadow-lg md:bottom-6">
-      <div className="flex min-w-0 items-center gap-2">
-        <IconTimer className="h-5 w-5 shrink-0 text-lime-accent" />
-        <div className="min-w-0 text-sm text-ink-300">
-          Descanso
-          {next && <div className="truncate text-xs text-ink-100">Siguiente: {next}</div>}
-        </div>
-      </div>
-      <span className="font-mono text-2xl font-bold tabular-nums text-lime-accent">{formatClock(left)}</span>
-      <div className="flex gap-1.5">
-        <button onClick={extend} className="btn-ghost px-2.5 py-1.5 text-xs">
-          +30s
-        </button>
-        <button onClick={onDone} className="btn-ghost px-2.5 py-1.5 text-xs">
-          Saltar
+        <button onClick={onExtend} className={cx("btn-ghost w-full", floating ? "py-2 lg:py-3" : "py-3")}>
+          +30 segundos
         </button>
       </div>
     </div>
