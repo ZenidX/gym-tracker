@@ -37,6 +37,7 @@ function toDomain(doc: Doc): Workout {
       rest_sec: (e.restSec as number) ?? 90,
       notes: (e.notes as string) ?? "",
       suggestion: (e.suggestion as string) ?? "",
+      block: (e.block as string) ?? "",
       sets: ((e.sets ?? []) as Doc[]).map((s) => ({
         reps: (s.reps as number) ?? 0,
         weight: (s.weight as number) ?? 0,
@@ -70,6 +71,7 @@ function toDocument(workout: Workout): Doc {
       restSec: e.rest_sec,
       notes: e.notes,
       suggestion: e.suggestion,
+      block: e.block,
       sets: e.sets.map((s) => ({
         reps: s.reps,
         weight: s.weight,

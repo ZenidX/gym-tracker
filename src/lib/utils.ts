@@ -35,7 +35,7 @@ export function formatDateTime(d: string | Date) {
 }
 
 export function formatDuration(sec: number) {
-  if (!sec || sec < 0) return "0 min";
+  if (!sec || sec < 0) return "sin medir";
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
   if (h > 0) return `${h}h ${m}min`;

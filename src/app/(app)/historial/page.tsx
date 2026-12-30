@@ -3,6 +3,7 @@ import { requireUserPage } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import { Workout } from "@/lib/models";
 import { compactKg, formatDate, formatDuration } from "@/lib/utils";
+import { ProgressTabs } from "@/components/progress-tabs";
 import { IconChevron } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export default async function HistorialPage() {
 
   return (
     <div className="space-y-6">
+      <ProgressTabs />
       <h1 className="text-2xl font-bold tracking-tight">Historial</h1>
 
       {workouts.length === 0 && <p className="card text-sm text-ink-400">Todavía no hay entrenamientos.</p>}

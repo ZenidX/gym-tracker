@@ -109,3 +109,46 @@ export function TrendLineChart({
     </ResponsiveContainer>
   );
 }
+
+/** Peso por fecha. El eje es tiempo real: un parón de meses se ve como un hueco. */
+export function LoadOverTimeChart({ data }: { data: { date: string; weight: number }[] }) {
+  const points = data.map((d) => ({ at: new Date(d.date).getTime(), weight: d.weight }));
+  const day = (t: number) => new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "2-digit" });
+  const month = (t: number) => new Date(t).toLocaleDateString("es-ES", { month: "short" });
+  return (
+    <ResponsiveContainer width="100%" height={170}>
+      <LineChart data={points} margin={{ top: 8, right: 14, left: -16, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis
+          dataKey="at"
+          type="number"
+          scale="time"
+          domain={["dataMin", "dataMax"]}
+          tickFormatter={month}
+          minTickGap={28}
+          {...axisProps}
+        />
+        <YAxis {...axisProps} width={48} domain={["dataMin - 5", "dataMax + 5"]} allowDecimals={false} />
+        <Tooltip
+          cursor={{ stroke: GRID }}
+          content={(p) => (
+            <TooltipBox
+              active={p.active}
+              payload={p.payload as unknown as { value: number }[]}
+              label={p.label === undefined ? "" : day(Number(p.label))}
+              unit="kg"
+            />
+          )}
+        />
+        <Line
+          type="linear"
+          dataKey="weight"
+          stroke={ACCENT}
+          strokeWidth={2}
+          dot={{ r: 4, fill: ACCENT, stroke: SURFACE, strokeWidth: 2 }}
+          activeDot={{ r: 6, fill: ACCENT, stroke: SURFACE, strokeWidth: 2 }}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}

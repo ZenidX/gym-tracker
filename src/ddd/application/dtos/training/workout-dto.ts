@@ -18,6 +18,7 @@ export interface WorkoutExerciseDto {
   restSec: number;
   notes: string;
   suggestion: string;
+  block: string;
   sets: WorkoutSetDto[];
 }
 
@@ -71,6 +72,7 @@ export function toWorkoutDto(w: Workout): WorkoutDto {
       restSec: e.rest_sec,
       notes: e.notes,
       suggestion: e.suggestion,
+      block: e.block,
       sets: e.sets.map((s) => ({
         reps: s.reps,
         weight: s.weight,

@@ -12,4 +12,6 @@ export interface CatalogExercise {
 export interface ExerciseRepositoryPort {
   findByIds(ids: string[], userId: string): Promise<CatalogExercise[]>;
   findById(id: string, userId: string): Promise<CatalogExercise | null>;
+  /** Ejercicio del catálogo global, por su slug. */
+  findBySlug(slug: string): Promise<CatalogExercise | null>;
 }

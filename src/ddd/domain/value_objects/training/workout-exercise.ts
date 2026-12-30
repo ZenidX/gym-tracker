@@ -10,6 +10,7 @@ export interface WorkoutExerciseProps {
   rest_sec: number;
   notes: string;
   suggestion: string;
+  block?: string;
   sets: Partial<WorkoutSetProps>[];
 }
 
@@ -22,6 +23,7 @@ export class WorkoutExercise {
     readonly notes: string,
     readonly suggestion: string,
     readonly sets: readonly WorkoutSet[],
+    readonly block: string,
   ) {}
 
   static create(props: WorkoutExerciseProps): WorkoutExercise {
@@ -36,6 +38,7 @@ export class WorkoutExercise {
       props.notes ?? "",
       props.suggestion ?? "",
       (props.sets ?? []).map((s) => WorkoutSet.create(s)),
+      props.block ?? "",
     );
   }
 
@@ -67,6 +70,7 @@ export class WorkoutExercise {
       rest_sec: this.rest_sec,
       notes: this.notes,
       suggestion: this.suggestion,
+      block: this.block,
       sets: this.sets.map((s) => s.toProps()),
     };
   }

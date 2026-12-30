@@ -11,12 +11,10 @@
 
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "@/ddd/application/errors";
-import type { ExerciseRepositoryPort } from "@/ddd/application/ports/catalog/exercise-repository-port";
 import type { RoutineRepositoryPort } from "@/ddd/application/ports/training/routine-repository-port";
 import type { WorkoutRepositoryPort } from "@/ddd/application/ports/training/workout-repository-port";
+import type { SessionPlanner } from "@/ddd/application/services/session-planner";
 import { Workout } from "@/ddd/domain/entities/training/workout";
-import { ProgressionService } from "@/ddd/domain/services/training/progression-service";
-import type { RoutineExercise } from "@/ddd/domain/value_objects/training/routine-day";
 import type { WorkoutExerciseProps } from "@/ddd/domain/value_objects/training/workout-exercise";
 
 export const StartWorkoutInputSchema = z.object({
@@ -32,8 +30,7 @@ export type StartWorkoutInput = z.infer<typeof StartWorkoutInputSchema>;
 export interface StartWorkoutDeps {
   readonly workoutRepo: WorkoutRepositoryPort;
   readonly routineRepo: RoutineRepositoryPort;
-  readonly exerciseRepo: ExerciseRepositoryPort;
-  readonly progression: ProgressionService;
+  readonly planner: SessionPlanner;
 }
 
 export class StartWorkoutUseCase {
@@ -70,7 +67,22 @@ export class StartWorkoutUseCase {
     const day = routine.findDay(day_id, day_index);
     if (!day) throw new NotFoundError("Día de rutina no encontrado");
 
-    const exercises = await this.buildExercises(user_id, day.exercises);
+    const planned = await this.deps.planner.plan(user_id, day.exercises);
+    const exercises: WorkoutExerciseProps[] = planned.map((p) => ({
+      exercise_id: p.exercise_id,
+      name: p.name,
+      muscle_group: p.muscle_group,
+      rest_sec: p.rest_sec,
+      notes: p.notes,
+      suggestion: p.reason,
+      block: p.block,
+      sets: Array.from({ length: p.target_sets }, () => ({
+        reps: p.reps,
+        weight: p.weight,
+        done: false,
+        warmup: false,
+      })),
+    }));
 
     const workout = Workout.start({
       id: this.deps.workoutRepo.nextId(),
@@ -83,54 +95,5 @@ export class StartWorkoutUseCase {
 
     await this.deps.workoutRepo.save(workout);
     return { id: workout.id.value };
-  }
-
-  /** Precarga cada ejercicio del día con la carga que toca hoy. */
-  private async buildExercises(
-    userId: string,
-    planned: readonly RoutineExercise[],
-  ): Promise<WorkoutExerciseProps[]> {
-    const ids = planned.map((e) => e.exercise_id.value);
-    const catalog = await this.deps.exerciseRepo.findByIds(ids, userId);
-    const byId = new Map(catalog.map((c) => [c.id, c]));
-
-    const past = await this.deps.workoutRepo.findRecentWithExercises(userId, ids, 40);
-
-    return planned.map((e) => {
-      const exId = e.exercise_id.value;
-      const info = byId.get(exId);
-
-      // Las dos últimas veces que se hizo, de más reciente a menos.
-      const sessions = past
-        .map((w) => w.exerciseOf(exId))
-        .filter((x): x is NonNullable<typeof x> => x !== null)
-        .slice(0, 2);
-
-      const failedStreak = sessions.filter((s) => {
-        const working = s.effectiveSets;
-        return working.length > 0 && Math.min(...working.map((x) => x.reps)) < e.reps.min;
-      }).length;
-
-      const suggestion = this.deps.progression.suggest(
-        sessions[0]?.effectiveSets ?? [],
-        { sets: e.target_sets, reps: e.reps, weight: e.target_weight },
-        { isBodyweight: info?.is_bodyweight ?? false, failedStreak },
-      );
-
-      return {
-        exercise_id: exId,
-        name: e.name,
-        muscle_group: info?.muscle_group ?? "otro",
-        rest_sec: e.rest_sec,
-        notes: e.notes,
-        suggestion: suggestion.reason,
-        sets: Array.from({ length: e.target_sets }, () => ({
-          reps: suggestion.reps,
-          weight: suggestion.weight,
-          done: false,
-          warmup: false,
-        })),
-      } satisfies WorkoutExerciseProps;
-    });
   }
 }

@@ -37,6 +37,7 @@ export const UpdateWorkoutInputSchema = z.object({
         restSec: z.number().min(0).max(900).default(90),
         notes: z.string().max(500).default(""),
         suggestion: z.string().max(300).default(""),
+        block: z.string().max(40).default(""),
         sets: z.array(SetSchema).default([]),
       }),
     )
@@ -83,6 +84,7 @@ export class UpdateWorkoutUseCase {
           rest_sec: e.restSec,
           notes: e.notes,
           suggestion: e.suggestion,
+          block: e.block,
           sets: e.sets.map((s) => ({
             reps: s.reps ?? 0,
             weight: s.weight ?? 0,

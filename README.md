@@ -69,6 +69,29 @@ src/
   guarda el nombre de la rutina en cada sesión, así que cada título recurrente se
   convierte en un día usando la mediana de series de las últimas 5 sesiones.
 
+- **Hoy** (`/`): lo que toca según lo último que se acabó (días de la rutina
+  activa y, si está marcado, carrera), con las cargas de hoy y las de la última
+  vez, la semana y la evolución de los ejercicios principales. Las cargas salen
+  de `SessionPlanner`, el mismo que precarga la sesión.
+- **Historial importado**: `POST /api/routines/:id/align-history` pasa las
+  sesiones de Hevy al formato del plan (día, nombres y circuitos) sin tocar
+  series, cargas ni fechas. `?dryRun=1` lo ensaya. Se aplica solo al importar.
+- **Sesión guiada**: una serie por pantalla; el orden sale de
+  `src/lib/session-order.ts`. Al lado, toda la sesión.
+- **Menú**: Hoy, Mi plan y Progreso (con historial y medidas); el resto, en Ajustes.
+- **Circuitos**: los ejercicios seguidos con el mismo `block` se hacen uno tras
+  otro; el descanso de cada uno manda (15 s entre ejercicios, 2 min al cerrar la
+  vuelta) y el temporizador dice cuál es el siguiente. Se editan en la rutina.
+- **Calentamiento** por día de rutina (`days[].warmup`): texto y vídeo, plegado
+  al principio de la sesión. No se registra.
+- **Vuelta tras un parón**: con 4 semanas sin hacer un ejercicio se propone el
+  85 % de la última carga, y con 8 o más, el 70 %.
+- **Carrera** (`/carrera`, plan en `src/data/run-plan.ts`): 12 sesiones por
+  intervalos. Se guardan ya terminadas (`POST /api/runs`), aunque haya una sesión
+  de fuerza abierta. Una carrera a medias queda en el historial, pero no marca el
+  día como hecho.
+- **Rutina «Preparación física»**: `scripts/build-preparation-routine.mjs`.
+
 ### Entrenador (Claude Code)
 
 Mismo patrón que el agente de CoorDUAL: **la web nunca ejecuta a Claude**. `POST
@@ -176,7 +199,14 @@ Para un MongoDB local rápido: `docker run -d -p 27017:27017 mongo:7` y
 en el repo (ver *Catálogo de ejercicios*): sin ellas la app funciona igual, solo
 sin miniaturas.
 
+## Pruebas
+
+`npm test`: dominio y casos de uso con repositorios en memoria, sin servidor.
+
 ## Despliegue
+
+`deploy/deploy.sh` corre en el servidor: recibe un `git archive` por stdin,
+construye, levanta y, si la app no responde, vuelve a la versión anterior.
 
 Imagen Docker multi-stage (`Dockerfile`, `output: "standalone"`) detrás de
 Traefik; `compose.yml` es el de la instancia de gym.zenidx.com y sirve de

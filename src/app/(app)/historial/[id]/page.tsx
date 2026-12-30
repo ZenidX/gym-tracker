@@ -4,12 +4,20 @@ import { notFound } from "next/navigation";
 import { requireUserPage } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import { Workout } from "@/lib/models";
-import { bestE1RM, compactKg, formatDate, formatDuration, round, setsVolume } from "@/lib/utils";
+import { bestE1RM, compactKg, formatClock, formatDate, formatDuration, round, setsVolume } from "@/lib/utils";
 import { DeleteWorkoutButton } from "@/components/delete-workout-button";
 
 export const dynamic = "force-dynamic";
 
-type SetRow = { reps: number; weight: number; rpe: number | null; done: boolean; warmup: boolean };
+type SetRow = {
+  reps: number;
+  weight: number;
+  rpe: number | null;
+  durationSec?: number | null;
+  distanceKm?: number | null;
+  done: boolean;
+  warmup: boolean;
+};
 
 export default async function DetalleEntrenoPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUserPage();
@@ -83,8 +91,17 @@ export default async function DetalleEntrenoPage({ params }: { params: Promise<{
                     {done.map((s, si) => (
                       <tr key={si} className="border-t border-ink-800">
                         <td className="py-1.5 text-ink-400">{s.warmup ? "W" : si + 1}</td>
-                        <td className="py-1.5 tabular-nums">{s.weight || "—"}</td>
-                        <td className="py-1.5 tabular-nums">{s.reps || "—"}</td>
+                        {s.durationSec && !s.reps ? (
+                          <td colSpan={2} className="py-1.5 tabular-nums">
+                            {formatClock(s.durationSec)}
+                            {s.distanceKm ? ` · ${s.distanceKm} km` : ""}
+                          </td>
+                        ) : (
+                          <>
+                            <td className="py-1.5 tabular-nums">{s.weight || "—"}</td>
+                            <td className="py-1.5 tabular-nums">{s.reps || "—"}</td>
+                          </>
+                        )}
                         <td className="py-1.5 text-right tabular-nums text-ink-400">{s.rpe ?? "—"}</td>
                       </tr>
                     ))}

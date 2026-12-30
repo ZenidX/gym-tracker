@@ -37,6 +37,16 @@ function roundToStep(weight: number, step: number): number {
   return Math.round(weight / step) * step;
 }
 
+/**
+ * Vuelta tras un parón: con semanas sin hacer un ejercicio, la última marca ya
+ * no sirve de referencia. Son porcentajes prudentes, no una fórmula: la siguiente
+ * sesión ya progresa con normalidad desde lo que se levante.
+ */
+const LAYOFFS = [
+  { days: 56, factor: 0.7 },
+  { days: 28, factor: 0.85 },
+] as const;
+
 export class ProgressionService {
   /**
    * @param lastSets series de la última sesión con ese ejercicio
@@ -45,7 +55,7 @@ export class ProgressionService {
   suggest(
     lastSets: readonly WorkoutSet[],
     target: ProgressionTarget | null,
-    opts: { isBodyweight?: boolean; failedStreak?: number } = {},
+    opts: { isBodyweight?: boolean; failedStreak?: number; daysOff?: number } = {},
   ): Progression {
     const working = lastSets.filter((s) => s.isEffective && (s.reps > 0 || s.weight > 0));
 
@@ -65,6 +75,22 @@ export class ProgressionService {
     const atTop = working.filter((s) => s.weight >= topWeight);
     const minRepsAtTop = Math.min(...atTop.map((s) => s.reps));
     const step = stepFor(topWeight, opts.isBodyweight);
+
+    const daysOff = opts.daysOff ?? 0;
+    const layoff = LAYOFFS.find((l) => daysOff >= l.days);
+    if (layoff) {
+      const weeks = Math.round(daysOff / 7);
+      const eased = Math.min(topWeight, roundToStep(topWeight * layoff.factor, step));
+      return {
+        weight: eased,
+        reps: reps.min,
+        reason:
+          topWeight > 0
+            ? `Llevas ${weeks} semanas sin hacerlo: empieza con ${eased} kg (venías de ${topWeight}).`
+            : `Llevas ${weeks} semanas sin hacerlo: quédate en ${reps.min} y sin llegar al límite.`,
+        action: "bajar",
+      };
+    }
 
     // Dos sesiones seguidas sin alcanzar el mínimo → descarga del 10%.
     if ((opts.failedStreak ?? 0) >= 2) {

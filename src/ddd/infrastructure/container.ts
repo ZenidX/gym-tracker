@@ -10,10 +10,14 @@ import { MongooseExerciseRepository } from "./persistence/mongoose/exercise-repo
 import { MongooseRoutineRepository } from "./persistence/mongoose/routine-repository";
 import { MongooseWorkoutRepository } from "./persistence/mongoose/workout-repository";
 
+import { SessionPlanner } from "@/ddd/application/services/session-planner";
+import { AlignHistoryUseCase } from "@/ddd/application/use_cases/training/align-history";
 import { DeleteWorkoutUseCase } from "@/ddd/application/use_cases/training/delete-workout";
 import { GetActiveWorkoutUseCase } from "@/ddd/application/use_cases/training/get-active-workout";
 import { GetWorkoutUseCase } from "@/ddd/application/use_cases/training/get-workout";
 import { ListWorkoutsUseCase } from "@/ddd/application/use_cases/training/list-workouts";
+import { GetTodayUseCase } from "@/ddd/application/use_cases/training/get-today";
+import { LogRunUseCase } from "@/ddd/application/use_cases/training/log-run";
 import { StartWorkoutUseCase } from "@/ddd/application/use_cases/training/start-workout";
 import { UpdateWorkoutUseCase } from "@/ddd/application/use_cases/training/update-workout";
 import {
@@ -28,12 +32,15 @@ function build() {
   const workoutRepo = new MongooseWorkoutRepository();
   const routineRepo = new MongooseRoutineRepository();
   const exerciseRepo = new MongooseExerciseRepository();
-  const progression = new ProgressionService();
+  const planner = new SessionPlanner({ workoutRepo, exerciseRepo, progression: new ProgressionService() });
 
   return {
     repos: { workoutRepo, routineRepo, exerciseRepo },
     training: {
-      startWorkout: new StartWorkoutUseCase({ workoutRepo, routineRepo, exerciseRepo, progression }),
+      startWorkout: new StartWorkoutUseCase({ workoutRepo, routineRepo, planner }),
+      getToday: new GetTodayUseCase({ workoutRepo, routineRepo, planner }),
+      alignHistory: new AlignHistoryUseCase({ workoutRepo, routineRepo }),
+      logRun: new LogRunUseCase({ workoutRepo, exerciseRepo }),
       updateWorkout: new UpdateWorkoutUseCase({ workoutRepo }),
       getWorkout: new GetWorkoutUseCase({ workoutRepo }),
       listWorkouts: new ListWorkoutsUseCase({ workoutRepo }),

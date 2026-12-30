@@ -16,12 +16,21 @@ export interface RoutineExerciseProps {
   target_weight: number | null;
   rest_sec: number;
   notes: string;
+  /** Ejercicios seguidos con el mismo bloque se hacen en circuito. "" = suelto. */
+  block?: string;
+}
+
+/** Paso del calentamiento: texto y, si lo hay, su vídeo. */
+export interface WarmupStep {
+  text: string;
+  url: string;
 }
 
 export interface RoutineDayProps {
   id: string;
   name: string;
   exercises: RoutineExerciseProps[];
+  warmup?: WarmupStep[];
 }
 
 export class RoutineExercise {
@@ -33,6 +42,7 @@ export class RoutineExercise {
     readonly target_weight: number | null,
     readonly rest_sec: number,
     readonly notes: string,
+    readonly block: string,
   ) {}
 
   static create(props: RoutineExerciseProps): RoutineExercise {
@@ -46,6 +56,7 @@ export class RoutineExercise {
       props.target_weight ?? null,
       props.rest_sec ?? 90,
       props.notes ?? "",
+      props.block?.trim() ?? "",
     );
   }
 
@@ -59,6 +70,7 @@ export class RoutineExercise {
       target_weight: this.target_weight,
       rest_sec: this.rest_sec,
       notes: this.notes,
+      block: this.block,
     };
   }
 }
@@ -68,6 +80,7 @@ export class RoutineDay {
     readonly id: RoutineDayId,
     readonly name: string,
     readonly exercises: readonly RoutineExercise[],
+    readonly warmup: readonly WarmupStep[],
   ) {}
 
   static create(props: RoutineDayProps): RoutineDay {
@@ -78,6 +91,7 @@ export class RoutineDay {
       RoutineDayId.of(props.id),
       props.name.trim(),
       (props.exercises ?? []).map((e) => RoutineExercise.create(e)),
+      (props.warmup ?? []).map((s) => ({ text: s.text, url: s.url ?? "" })),
     );
   }
 
@@ -86,6 +100,7 @@ export class RoutineDay {
       id: this.id.value,
       name: this.name,
       exercises: this.exercises.map((e) => e.toProps()),
+      warmup: this.warmup.map((s) => ({ ...s })),
     };
   }
 }

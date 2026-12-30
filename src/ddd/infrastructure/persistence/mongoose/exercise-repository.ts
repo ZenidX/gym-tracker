@@ -38,4 +38,10 @@ export class MongooseExerciseRepository implements ExerciseRepositoryPort {
     const [found] = await this.findByIds([id], userId);
     return found ?? null;
   }
+
+  async findBySlug(slug: string): Promise<CatalogExercise | null> {
+    await dbConnect();
+    const doc = await ExerciseModel.findOne({ slug, userId: null }).lean();
+    return doc ? toCatalog(doc as Doc) : null;
+  }
 }

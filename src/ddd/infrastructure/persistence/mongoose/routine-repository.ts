@@ -20,6 +20,7 @@ function toDomain(doc: Doc): Routine {
     description: (doc.description as string) ?? "",
     days_per_week: (doc.daysPerWeek as number) ?? 3,
     archived: Boolean(doc.archived),
+    includes_running: Boolean(doc.includesRunning),
     days: ((doc.days ?? []) as Doc[]).map((d) => ({
       // Un día sin _id no puede existir en el dominio: se le da uno aquí, en
       // el borde, en vez de dejar que reviente la pantalla del gimnasio.
@@ -34,6 +35,11 @@ function toDomain(doc: Doc): Routine {
         target_weight: (e.targetWeight as number | null) ?? null,
         rest_sec: (e.restSec as number) ?? 90,
         notes: (e.notes as string) ?? "",
+        block: (e.block as string) ?? "",
+      })),
+      warmup: ((d.warmup ?? []) as Doc[]).map((s) => ({
+        text: (s.text as string) ?? "",
+        url: (s.url as string) ?? "",
       })),
     })),
   });
@@ -47,6 +53,7 @@ function toDocument(routine: Routine): Doc {
     description: p.description,
     daysPerWeek: p.days_per_week,
     archived: p.archived,
+    includesRunning: p.includes_running,
     days: p.days.map((d) => ({
       _id: new Types.ObjectId(d.id),
       name: d.name,
@@ -59,7 +66,9 @@ function toDocument(routine: Routine): Doc {
         targetWeight: e.target_weight,
         restSec: e.rest_sec,
         notes: e.notes,
+        block: e.block,
       })),
+      warmup: d.warmup ?? [],
     })),
   };
 }

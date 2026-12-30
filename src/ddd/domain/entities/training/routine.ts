@@ -18,6 +18,8 @@ export interface RoutineProps {
   days_per_week: number;
   days: RoutineDayProps[];
   archived: boolean;
+  /** Intercala un día del plan de carrera al final de cada vuelta. */
+  includes_running?: boolean;
 }
 
 export class Routine extends AggregateRoot<RoutineId> {
@@ -29,6 +31,7 @@ export class Routine extends AggregateRoot<RoutineId> {
     private _days_per_week: number,
     private _days: RoutineDay[],
     private _archived: boolean,
+    private _includes_running: boolean,
   ) {
     super(id);
   }
@@ -44,6 +47,7 @@ export class Routine extends AggregateRoot<RoutineId> {
       props.days_per_week || Math.max(1, (props.days ?? []).length),
       (props.days ?? []).map((d) => RoutineDay.create(d)),
       props.archived ?? false,
+      props.includes_running ?? false,
     );
   }
 
@@ -65,6 +69,14 @@ export class Routine extends AggregateRoot<RoutineId> {
   }
   get archived(): boolean {
     return this._archived;
+  }
+
+  get includes_running(): boolean {
+    return this._includes_running;
+  }
+
+  alternateWithRunning(value: boolean): void {
+    this._includes_running = value;
   }
 
   /**
@@ -107,6 +119,7 @@ export class Routine extends AggregateRoot<RoutineId> {
       days_per_week: this._days_per_week,
       days: this._days.map((d) => d.toProps()),
       archived: this._archived,
+      includes_running: this._includes_running,
     };
   }
 }

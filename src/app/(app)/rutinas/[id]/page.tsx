@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUserPage } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import { Routine } from "@/lib/models";
+import { RoutineActions } from "@/components/routine-actions";
 import { RoutineEditor, type RoutineDay } from "@/components/routine-editor";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function RutinaPage({ params }: { params: Promise<{ id: str
     id: String(r._id),
     name: r.name as string,
     description: (r.description as string) ?? "",
+    includesRunning: Boolean(r.includesRunning),
     days: ((r.days ?? []) as unknown[]).map((raw) => {
       const d = raw as Record<string, unknown>;
       return {
@@ -34,6 +36,11 @@ export default async function RutinaPage({ params }: { params: Promise<{ id: str
           targetWeight: (e.targetWeight as number | null) ?? null,
           restSec: (e.restSec as number) ?? 90,
           notes: (e.notes as string) ?? "",
+          block: (e.block as string) ?? "",
+        })),
+        warmup: ((d.warmup ?? []) as Record<string, unknown>[]).map((s) => ({
+          text: s.text as string,
+          url: (s.url as string) ?? "",
         })),
       } satisfies RoutineDay;
     }),
@@ -41,8 +48,9 @@ export default async function RutinaPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-4">
-      <BackLink href="/rutinas" label="Rutinas" />
+      <BackLink href="/rutinas" label="Mi plan" />
       <RoutineEditor initial={initial} />
+      <RoutineActions id={initial.id} active={String(user.activeRoutineId) === initial.id} />
     </div>
   );
 }

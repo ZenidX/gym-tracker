@@ -21,6 +21,7 @@ export const POST = handler(async (req: Request) => {
     name: body.name,
     description: body.description ?? "",
     days: body.days ?? [],
+    includesRunning: body.includesRunning ?? false,
   });
 
   return ok(created, 201);

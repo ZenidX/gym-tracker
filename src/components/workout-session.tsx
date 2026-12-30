@@ -10,6 +10,11 @@ import { ExercisePicker, type PickerExercise } from "./exercise-picker";
 import { RestTimer } from "./rest-timer";
 import { ExerciseSheet } from "./exercise-sheet";
 import { suggestNext } from "@/lib/progression";
+import { displayName } from "@/lib/exercise-names";
+import { nextPending, type SetPosition } from "@/lib/session-order";
+import { GuidedSession } from "./guided-session";
+import { SessionOutline } from "./session-outline";
+import { splitNotes, VideoLink } from "./video-link";
 
 export type SessionSet = {
   reps: number;
@@ -24,10 +29,13 @@ export type SessionExercise = {
   name: string;
   /** Ruta de la foto del catálogo; null en ejercicios propios. */
   image?: string | null;
+  isBodyweight?: boolean;
   muscleGroup: string;
   restSec: number;
   notes: string;
   suggestion: string;
+  /** Ejercicios seguidos con el mismo bloque: circuito. */
+  block: string;
   sets: SessionSet[];
 };
 
@@ -36,6 +44,7 @@ export type SessionWorkout = {
   title: string;
   notes: string;
   startedAt: string;
+  warmup: { text: string; url: string }[];
   exercises: SessionExercise[];
 };
 
@@ -53,7 +62,10 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const [notes, setNotes] = useState(initial.notes);
   const [title, setTitle] = useState(initial.title);
   const [picker, setPicker] = useState(false);
-  const [rest, setRest] = useState<{ key: number; seconds: number } | null>(null);
+  const [rest, setRest] = useState<{ key: number; seconds: number; next: string | null } | null>(null);
+  // Con un plan se entrena guiado; por libre, sobre la lista.
+  const [guided, setGuided] = useState(initial.exercises.length > 0);
+  const [position, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
   const [elapsed, setElapsed] = useState(0);
   // Foto desplegada, una a la vez: la necesitas la primera vez que haces un
   // ejercicio, y el resto de la sesión estorba scroll.
@@ -110,7 +122,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   useEffect(() => {
     if (!dirty.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void save(), 1200);
+    saveTimer.current = setTimeout(() => void save(), 400);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
@@ -128,14 +140,39 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     });
   }
 
+  /** En la guía, repasar una serie ya hecha no la desmarca. */
+  function markDone(at: SetPosition) {
+    if (exercises[at.ex].sets[at.set].done) setPosition(nextPending(exercises, at));
+    else toggleDone(at.ex, at.set);
+  }
+
   function toggleDone(exIdx: number, setIdx: number) {
     const willBeDone = !exercises[exIdx].sets[setIdx].done;
     updateSet(exIdx, setIdx, { done: willBeDone });
     if (willBeDone) {
-      const restSec = exercises[exIdx].restSec || 90;
-      if (restSec > 0) setRest({ key: Date.now(), seconds: restSec });
+      const upcoming = nextPending(exercises, { ex: exIdx, set: setIdx });
+      setPosition(upcoming);
+      const next = upcoming ? exercises[upcoming.ex].name : null;
+      const restSec = exercises[exIdx].restSec ?? 90;
+      // Tras la última serie no hay nada para lo que descansar.
+      if (restSec > 0 && upcoming) setRest({ key: Date.now(), seconds: restSec, next });
       navigator.vibrate?.(30);
     }
+  }
+
+  /** Lo que se cambia en una serie vale para las que quedan de ese ejercicio. */
+  function updateFromHere(at: SetPosition, patch: Partial<SessionSet>) {
+    mutate((draft) => {
+      draft[at.ex].sets.forEach((s, i) => {
+        if (i === at.set || (i > at.set && !s.done)) Object.assign(s, patch);
+      });
+      return draft;
+    });
+  }
+
+  function openGuide() {
+    setPosition(nextPending(exercises, null));
+    setGuided(true);
   }
 
   function addSet(exIdx: number) {
@@ -184,12 +221,13 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     mutate((draft) => {
       draft.push({
         exerciseId: ex.id,
-        name: ex.name,
+        name: displayName(ex.name),
         image: ex.image ?? null,
         muscleGroup: ex.muscleGroup,
         restSec: 90,
         notes: "",
         suggestion,
+        block: "",
         sets,
       });
       return draft;
@@ -197,7 +235,10 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   }
 
   async function finish() {
-    if (!confirm("¿Finalizar el entrenamiento?")) return;
+    if (doneSets === 0) return discard("No has marcado ninguna serie. ¿Descartar el entrenamiento?");
+    const left = allSets.filter((s) => !s.done).length;
+    if (left > 0 && !confirm(`Te quedan ${left} series. ¿Terminar ya?`)) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     setFinishing(true);
     try {
       await api(`/api/workouts/${initial.id}`, {
@@ -212,10 +253,11 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     }
   }
 
-  async function discard() {
-    if (!confirm("¿Descartar este entrenamiento? Se borrará por completo.")) return;
+  async function discard(question = "¿Descartar este entrenamiento? Se borrará por completo.") {
+    if (!confirm(question)) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     await api(`/api/workouts/${initial.id}`, { method: "DELETE" });
-    router.push("/entrenar");
+    router.push("/");
     router.refresh();
   }
 
@@ -224,7 +266,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   const doneSets = allSets.filter((s) => s.done && !s.warmup).length;
 
   return (
-    <div className="space-y-4">
+    <div className={"space-y-4"}>
       <div className="sticky top-[57px] z-20 -mx-4 border-b border-ink-800 bg-ink-950/95 px-4 py-3 backdrop-blur md:top-0 md:-mx-8 md:px-8">
         <div className="flex items-center justify-between gap-3">
           <input
@@ -235,14 +277,15 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
             }}
             className="min-w-0 flex-1 bg-transparent text-lg font-bold outline-none"
           />
-          <button onClick={finish} disabled={finishing} className="btn-primary shrink-0 px-3 py-2 text-xs">
-            {finishing ? "…" : "Finalizar"}
+          <button onClick={finish} disabled={finishing} className="btn-ghost shrink-0 px-3 py-2 text-xs">
+            {finishing ? "…" : "Terminar"}
           </button>
         </div>
         <div className="mt-1 flex items-center gap-3 text-xs text-ink-400">
           <span className="font-mono tabular-nums">{formatClock(elapsed)}</span>
-          <span>{doneSets} series</span>
-          <span>{compactKg(volume)} kg</span>
+          <span>
+            {doneSets} de {allSets.length} series
+          </span>
           <span className="ml-auto">
             {saving === "saving" && "guardando…"}
             {saving === "saved" && "guardado"}
@@ -251,6 +294,53 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         </div>
       </div>
 
+      {initial.warmup.length > 0 && doneSets === 0 && (
+        <details className="card">
+          <summary className="cursor-pointer text-sm font-semibold">Calentamiento · {initial.warmup.length} pasos</summary>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-300">
+            {initial.warmup.map((s) => (
+              <li key={s.text}>
+                {s.text}
+                {s.url && (
+                  <>
+                    {" "}
+                    <VideoLink url={s.url} />
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
+      {guided ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        {rest ? (
+          <RestTimer key={rest.key} variant="full" seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />
+        ) : (
+          <GuidedSession
+            exercises={exercises}
+            position={position}
+            volume={volume}
+            finishing={finishing}
+            onChange={(patch) => position && updateFromHere(position, patch)}
+            onDone={() => position && markDone(position)}
+            onMove={setPosition}
+            onFinish={finish}
+            onShowSheet={() => position && setFicha(exercises[position.ex].exerciseId)}
+          />
+        )}
+        <SessionOutline
+          exercises={exercises}
+          current={position}
+          onJump={(to) => {
+            setRest(null);
+            setPosition(to);
+          }}
+        />
+        </div>
+      ) : (
+        <>
       {exercises.length === 0 && (
         <p className="card text-sm text-ink-400">Añade el primer ejercicio para empezar.</p>
       )}
@@ -258,9 +348,18 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       {exercises.map((ex, exIdx) => {
         const clave = `${ex.exerciseId}-${exIdx}`;
         const fotoVisible = ex.image && fotoAbierta === clave;
+        const startsBlock = ex.block && exercises[exIdx - 1]?.block !== ex.block;
+        const { note, video } = splitNotes(ex.notes);
 
         return (
-        <div key={clave} className="card space-y-3 overflow-hidden p-0">
+        <div key={clave} className="space-y-2">
+        {startsBlock && (
+          <div className="px-1 pt-2">
+            <div className="text-sm font-bold text-lime-accent">{ex.block}</div>
+            <p className="text-xs text-ink-400">Una serie de cada, seguidas. Al acabar la vuelta, descansas y repites.</p>
+          </div>
+        )}
+        <div className={cx("card space-y-3 overflow-hidden p-0", ex.block && "border-l-4 border-l-lime-accent/60")}>
           {fotoVisible && (
             <button
               type="button"
@@ -338,6 +437,13 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
           {ex.suggestion && (
             <p className="rounded-xl border border-lime-accent/20 bg-lime-accent/5 px-3 py-2 text-xs text-lime-accent/90">
               {ex.suggestion}
+            </p>
+          )}
+
+          {(note || video) && (
+            <p className="text-xs text-ink-300">
+              {note}{" "}
+              {video && <VideoLink url={video} />}
             </p>
           )}
 
@@ -435,6 +541,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
           </div>
           </div>
         </div>
+        </div>
         );
       })}
 
@@ -442,7 +549,17 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         <IconPlus className="h-5 w-5" />
         Añadir ejercicio
       </button>
+        </>
+      )}
 
+      {exercises.length > 0 && (
+        <button onClick={() => (guided ? setGuided(false) : openGuide())} className="btn-ghost w-full py-3">
+          {guided ? "Cambiar ejercicios o series" : "Volver a un ejercicio cada vez"}
+        </button>
+      )}
+
+      {!guided && (
+      <>
       <div className="card">
         <label className="label" htmlFor="notas">
           Notas de la sesión
@@ -460,15 +577,17 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         />
       </div>
 
-      <button onClick={discard} className="btn-danger w-full">
+      <button onClick={() => discard()} className="btn-danger w-full">
         Descartar entrenamiento
       </button>
+      </>
+      )}
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={addExercise} />
 
       <ExerciseSheet exerciseId={ficha} onClose={() => setFicha(null)} />
 
-      {rest && <RestTimer key={rest.key} seconds={rest.seconds} onDone={() => setRest(null)} />}
+      {rest && !guided && <RestTimer key={rest.key} seconds={rest.seconds} next={rest.next} onDone={() => setRest(null)} />}
     </div>
   );
 }

@@ -11,12 +11,14 @@ export interface RoutineExerciseDto {
   targetWeight: number | null;
   restSec: number;
   notes: string;
+  block: string;
 }
 
 export interface RoutineDayDto {
   id: string;
   name: string;
   exercises: RoutineExerciseDto[];
+  warmup: { text: string; url: string }[];
 }
 
 export interface RoutineDto {
@@ -26,6 +28,7 @@ export interface RoutineDto {
   daysPerWeek: number;
   days: RoutineDayDto[];
   active: boolean;
+  includesRunning: boolean;
 }
 
 export function toRoutineDto(routine: Routine, activeRoutineId: string | null): RoutineDto {
@@ -34,6 +37,7 @@ export function toRoutineDto(routine: Routine, activeRoutineId: string | null): 
     name: routine.name,
     description: routine.description,
     daysPerWeek: routine.days_per_week,
+    includesRunning: routine.includes_running,
     active: activeRoutineId === routine.id.value,
     days: routine.days.map((d) => ({
       id: d.id.value,
@@ -47,7 +51,9 @@ export function toRoutineDto(routine: Routine, activeRoutineId: string | null): 
         targetWeight: e.target_weight,
         restSec: e.rest_sec,
         notes: e.notes,
+        block: e.block,
       })),
+      warmup: d.warmup.map((s) => ({ ...s })),
     })),
   };
 }

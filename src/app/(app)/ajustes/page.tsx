@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUserPage } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import { Exercise, Workout } from "@/lib/models";
+import { LogoutButton } from "@/components/logout-button";
 import { SettingsForm } from "@/components/settings-form";
 import { IconChevron, IconShield, IconSpark } from "@/components/icons";
 
@@ -46,6 +47,14 @@ export default async function AjustesPage() {
         </Link>
       )}
 
+      <Link href="/ejercicios" className="card flex items-center justify-between gap-3 hover:border-ink-600">
+        <div>
+          <div className="font-medium">Ejercicios</div>
+          <div className="text-sm text-ink-400">Catálogo con fotos e instrucciones.</div>
+        </div>
+        <IconChevron className="h-5 w-5 shrink-0 text-ink-400" />
+      </Link>
+
       <Link href="/ajustes/importar" className="card flex items-center justify-between gap-3 hover:border-ink-600">
         <div>
           <div className="font-medium">Importar desde Hevy</div>
@@ -63,6 +72,8 @@ export default async function AjustesPage() {
         }))}
         totalWorkouts={totalWorkouts}
       />
+
+      <LogoutButton />
     </div>
   );
 }

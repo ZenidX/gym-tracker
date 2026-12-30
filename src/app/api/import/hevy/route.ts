@@ -5,6 +5,7 @@ import { Exercise, Workout } from "@/lib/models";
 import { ensureCatalog } from "@/lib/catalog-seed";
 import { handler, ok, fail } from "@/lib/api";
 import { setsVolume, countWorkingSets } from "@/lib/utils";
+import { container } from "@/ddd/infrastructure/container";
 import { toCatalogName } from "@/lib/hevy-catalog-map";
 
 const SetIn = z.object({
@@ -121,7 +122,15 @@ export const POST = handler(async (req: Request) => {
       };
     });
 
-  if (toInsert.length > 0) await Workout.insertMany(toInsert);
+  if (toInsert.length > 0) {
+    await Workout.insertMany(toInsert);
+    if (user.activeRoutineId) {
+      await container().training.alignHistory.execute({
+        user_id: String(user._id),
+        routine_id: String(user.activeRoutineId),
+      });
+    }
+  }
 
   return ok({
     imported: toInsert.length,

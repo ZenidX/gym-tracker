@@ -29,7 +29,7 @@ export function NewRoutineButton() {
     <>
       <button onClick={() => setOpen(true)} className="btn-primary px-3 py-2 text-sm">
         <IconPlus className="h-4 w-4" />
-        Nueva
+        Nuevo
       </button>
 
       {open && (
@@ -39,7 +39,7 @@ export function NewRoutineButton() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm space-y-3 rounded-2xl border border-ink-700 bg-ink-900 p-4"
           >
-            <h3 className="font-semibold">Nueva rutina</h3>
+            <h3 className="font-semibold">Nuevo plan</h3>
             <input
               autoFocus
               required
@@ -76,17 +76,17 @@ export function RoutineActions({ id, active }: { id: string; active: boolean }) 
   }
 
   async function remove() {
-    if (!confirm("¿Borrar esta rutina? Los entrenamientos ya registrados se conservan.")) return;
+    if (!confirm("¿Borrar este plan? Los entrenamientos ya registrados se conservan.")) return;
     setBusy(true);
     await api(`/api/routines/${id}`, { method: "DELETE" });
+    router.push("/rutinas");
     router.refresh();
-    setBusy(false);
   }
 
   return (
     <div className="flex gap-2">
       <button onClick={toggleActive} disabled={busy} className="btn-ghost flex-1 py-2 text-xs">
-        {active ? "Desactivar" : "Marcar como activa"}
+        {active ? "Dejar de usar este plan" : "Usar este plan"}
       </button>
       <button onClick={remove} disabled={busy} className="btn-danger px-3 py-2 text-xs">
         Borrar

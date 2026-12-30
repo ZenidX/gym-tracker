@@ -22,6 +22,8 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# Las fechas se pintan en el servidor: sin esto, de noche saldría el día anterior.
+ENV TZ=Europe/Madrid
 
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
 

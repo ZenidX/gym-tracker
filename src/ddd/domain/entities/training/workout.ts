@@ -13,6 +13,7 @@
 
 import { AggregateRoot } from "@/ddd/domain/entities/shared/aggregate-root";
 import { RoutineId, UserId, WorkoutId } from "@/ddd/domain/value_objects/shared/ids";
+import type { RoutineDay } from "@/ddd/domain/value_objects/training/routine-day";
 import { WorkoutExercise, type WorkoutExerciseProps } from "@/ddd/domain/value_objects/training/workout-exercise";
 
 export type WorkoutStatus = "activo" | "finalizado";
@@ -42,11 +43,14 @@ export interface NewWorkoutProps {
   exercises?: WorkoutExerciseProps[];
 }
 
+/** Más allá de esto no es un entreno largo: es una sesión que se quedó abierta. */
+const MAX_SESSION_SEC = 12 * 3600;
+
 export class Workout extends AggregateRoot<WorkoutId> {
   private constructor(
     id: WorkoutId,
     readonly user_id: UserId,
-    readonly routine_id: RoutineId | null,
+    private _routine_id: RoutineId | null,
     private _day_name: string,
     private _title: string,
     private _date: Date,
@@ -103,6 +107,9 @@ export class Workout extends AggregateRoot<WorkoutId> {
     );
   }
 
+  get routine_id(): RoutineId | null {
+    return this._routine_id;
+  }
   get title(): string {
     return this._title;
   }
@@ -179,6 +186,33 @@ export class Workout extends AggregateRoot<WorkoutId> {
       measuredSec != null && measuredSec >= 0
         ? Math.round(measuredSec)
         : Math.round((at.getTime() - this.started_at.getTime()) / 1000);
+    this.dropImpossibleDuration();
+  }
+
+  /**
+   * Una sesión hecha fuera (Hevy) o antes de existir el plan pasa a ser del día
+   * que le corresponde. Es solo cómo se nombra y se agrupa: series, cargas y
+   * fechas no cambian.
+   */
+  adoptInto(plan: { routine_id: string; routine_name: string; day: RoutineDay }): void {
+    const planned = new Map(plan.day.exercises.map((e) => [e.exercise_id.value, e]));
+    this._routine_id = RoutineId.of(plan.routine_id);
+    this._day_name = plan.day.name;
+    this._title = `${plan.routine_name} · ${plan.day.name}`;
+    this._exercises = this._exercises.map((e) => {
+      const target = planned.get(e.exercise_id.value);
+      if (!target) return e;
+      return WorkoutExercise.create({ ...e.toProps(), name: target.name, block: target.block, rest_sec: target.rest_sec });
+    });
+  }
+
+  renameExercises(rename: (name: string) => string): void {
+    this._exercises = this._exercises.map((e) => WorkoutExercise.create({ ...e.toProps(), name: rename(e.name) }));
+  }
+
+  /** Duraciones imposibles (la sesión se quedó abierta) pasan a "sin medir". */
+  dropImpossibleDuration(): void {
+    if (this._duration_sec > MAX_SESSION_SEC) this._duration_sec = 0;
   }
 
   private assertEditable(): void {

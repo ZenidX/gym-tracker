@@ -111,7 +111,14 @@ const RoutineExerciseSchema = new Schema(
     targetWeight: { type: Number, default: null },
     restSec: { type: Number, default: 90 },
     notes: { type: String, default: "" },
+    /** Ejercicios seguidos con el mismo bloque se hacen en circuito. */
+    block: { type: String, default: "" },
   },
+  { _id: false },
+);
+
+const WarmupStepSchema = new Schema(
+  { text: { type: String, required: true }, url: { type: String, default: "" } },
   { _id: false },
 );
 
@@ -119,6 +126,7 @@ const RoutineDaySchema = new Schema(
   {
     name: { type: String, required: true },
     exercises: { type: [RoutineExerciseSchema], default: [] },
+    warmup: { type: [WarmupStepSchema], default: [] },
   },
   { _id: true },
 );
@@ -131,6 +139,7 @@ const RoutineSchema = new Schema(
     daysPerWeek: { type: Number, default: 3 },
     days: { type: [RoutineDaySchema], default: [] },
     archived: { type: Boolean, default: false },
+    includesRunning: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
@@ -161,6 +170,7 @@ const WorkoutExerciseSchema = new Schema(
     notes: { type: String, default: "" },
     /** Texto de la progresión sugerida al precargar la sesión. */
     suggestion: { type: String, default: "" },
+    block: { type: String, default: "" },
     sets: { type: [SetSchema], default: [] },
   },
   { _id: false },

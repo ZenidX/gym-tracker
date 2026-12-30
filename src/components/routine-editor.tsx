@@ -15,14 +15,22 @@ export type RoutineExercise = {
   targetWeight: number | null;
   restSec: number;
   notes: string;
+  /** Mismo nombre en ejercicios seguidos = circuito. */
+  block?: string;
 };
 
-export type RoutineDay = { id?: string; name: string; exercises: RoutineExercise[] };
+export type RoutineDay = {
+  id?: string;
+  name: string;
+  exercises: RoutineExercise[];
+  warmup?: { text: string; url: string }[];
+};
 
 export type RoutineData = {
   id: string;
   name: string;
   description: string;
+  includesRunning: boolean;
   days: RoutineDay[];
 };
 
@@ -30,6 +38,7 @@ export function RoutineEditor({ initial }: { initial: RoutineData }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
+  const [includesRunning, setIncludesRunning] = useState(initial.includesRunning);
   const [days, setDays] = useState<RoutineDay[]>(initial.days);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,7 +55,7 @@ export function RoutineEditor({ initial }: { initial: RoutineData }) {
     try {
       await api(`/api/routines/${initial.id}`, {
         method: "PATCH",
-        json: { name, description, days, daysPerWeek: Math.max(1, days.length) },
+        json: { name, description, includesRunning, days, daysPerWeek: Math.max(1, days.length) },
       });
       setSavedAt(new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
       router.refresh();
@@ -98,6 +107,15 @@ export function RoutineEditor({ initial }: { initial: RoutineData }) {
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={includesRunning}
+            onChange={(e) => setIncludesRunning(e.target.checked)}
+            className="h-5 w-5 accent-lime-accent"
+          />
+          Alternar con un día de carrera
+        </label>
       </div>
 
       {days.map((day, dayIdx) => (
@@ -217,6 +235,21 @@ export function RoutineEditor({ initial }: { initial: RoutineData }) {
                     }
                   />
                 </div>
+                <label className="mt-2 flex items-center gap-2 text-[10px] uppercase tracking-wide text-ink-400">
+                  circuito
+                  <input
+                    value={ex.block ?? ""}
+                    maxLength={40}
+                    placeholder="suelto"
+                    onChange={(e) =>
+                      mutate((draft) => {
+                        draft[dayIdx].exercises[exIdx].block = e.target.value;
+                        return draft;
+                      })
+                    }
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-900 px-2 text-sm normal-case tracking-normal text-ink-100"
+                  />
+                </label>
               </div>
             ))}
 

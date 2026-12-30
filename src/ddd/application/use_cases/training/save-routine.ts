@@ -18,12 +18,23 @@ const ExerciseSchema = z.object({
   targetWeight: z.number().min(0).max(1000).nullable().default(null),
   restSec: z.number().min(0).max(900).default(90),
   notes: z.string().max(300).default(""),
+  block: z.string().max(40).default(""),
 });
 
 const DaySchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(60),
   exercises: z.array(ExerciseSchema).default([]),
+  warmup: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(200),
+        // Acaba en un href: solo http(s), nunca javascript:.
+        url: z.string().regex(/^(https?:\/\/\S+)?$/).max(300).default(""),
+      }),
+    )
+    .max(20)
+    .default([]),
 });
 
 export const CreateRoutineInputSchema = z.object({
@@ -31,6 +42,7 @@ export const CreateRoutineInputSchema = z.object({
   name: z.string().min(2).max(80),
   description: z.string().max(500).default(""),
   days: z.array(DaySchema).default([]),
+  includesRunning: z.boolean().default(false),
 });
 
 export class CreateRoutineUseCase {
@@ -53,6 +65,7 @@ export class CreateRoutineUseCase {
       description: data.description,
       days_per_week: Math.max(1, data.days.length),
       archived: false,
+      includes_running: data.includesRunning,
       days: data.days.map((d) => ({
         id: d.id ?? this.deps.routineRepo.nextDayId(),
         name: d.name,
@@ -65,7 +78,9 @@ export class CreateRoutineUseCase {
           target_weight: e.targetWeight,
           rest_sec: e.restSec,
           notes: e.notes,
+          block: e.block,
         })),
+        warmup: d.warmup,
       })),
     });
 
@@ -80,6 +95,7 @@ export const UpdateRoutineInputSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   description: z.string().max(500).optional(),
   days: z.array(DaySchema).optional(),
+  includesRunning: z.boolean().optional(),
 });
 
 export class UpdateRoutineUseCase {
@@ -101,6 +117,8 @@ export class UpdateRoutineUseCase {
     if (data.name !== undefined) routine.rename(data.name);
     if (data.description !== undefined) routine.describe(data.description);
 
+    if (data.includesRunning !== undefined) routine.alternateWithRunning(data.includesRunning);
+
     if (data.days !== undefined) {
       routine.replaceDays(
         data.days.map((d) => ({
@@ -116,7 +134,9 @@ export class UpdateRoutineUseCase {
             target_weight: e.targetWeight,
             rest_sec: e.restSec,
             notes: e.notes,
+            block: e.block,
           })),
+          warmup: d.warmup,
         })),
       );
     }
