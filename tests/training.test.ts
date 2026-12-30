@@ -92,6 +92,8 @@ async function world() {
           sets: e.sets.map((s, k) => ({ reps: s.reps, weight: s.weight, rpe: null, durationSec: null, distanceKm: null, warmup: false, done: i === 0 && k < sets })),
         })),
       });
+      // El ciclo ordena por hora de fin: dos entrenos no pueden acabar a la vez.
+      await new Promise((r) => setTimeout(r, 3));
       return w;
     },
     past(title: string, days: number, weight: number, reps = 10, extra: Partial<Parameters<typeof Workout.reconstitute>[0]> = {}) {
