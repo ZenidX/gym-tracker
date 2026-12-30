@@ -128,7 +128,7 @@ export function LoadOverTimeChart({ data }: { data: { date: string; weight: numb
           minTickGap={28}
           {...axisProps}
         />
-        <YAxis {...axisProps} width={48} domain={["dataMin - 5", "dataMax + 5"]} allowDecimals={false} />
+        <YAxis {...axisProps} width={48} domain={[(min: number) => Math.floor((min - 1) / 10) * 10, (max: number) => Math.ceil((max + 1) / 10) * 10]} allowDecimals={false} />
         <Tooltip
           cursor={{ stroke: GRID }}
           content={(p) => (

@@ -9,7 +9,7 @@ import type { TodayDto, TodayExercise, TodayItem } from "@/ddd/application/use_c
 import { api } from "@/lib/client";
 import { compactKg, cx, formatDate, formatDuration, startOfWeek } from "@/lib/utils";
 import { LoadOverTimeChart } from "./charts";
-import { IconChevron } from "./icons";
+import { IconChevron, IconDumbbell } from "./icons";
 
 const HALF_DAY_MS = 12 * 3600 * 1000;
 const kg = (n: number) => `${n.toLocaleString("es-ES")} kg`;
@@ -176,10 +176,11 @@ function ExerciseList({ exercises }: { exercises: TodayExercise[] }) {
   );
 }
 
-/** Los ejercicios propios no tienen foto: el hueco mantiene la lista alineada. */
+/** Los ejercicios propios no tienen foto: un icono mantiene la lista alineada. */
 function Photo({ slug }: { slug: string | null }) {
   return (
-    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-ink-800">
+    <div className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-800 text-ink-400">
+      {!slug && <IconDumbbell className="h-7 w-7" />}
       {slug && <Image src={`/media/ejercicios/${slug}/0.jpg`} alt="" fill sizes="80px" className="object-cover" />}
     </div>
   );

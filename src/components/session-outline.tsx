@@ -21,7 +21,6 @@ export function SessionOutline({
           const done = e.sets.filter((s) => s.done).length;
           const complete = done === e.sets.length;
           const firstPending = e.sets.findIndex((s) => !s.done);
-          const top = Math.max(0, ...e.sets.map((s) => s.weight));
           return (
             <li key={`${e.exerciseId}-${i}`}>
               {e.block && exercises[i - 1]?.block !== e.block && (
@@ -33,15 +32,20 @@ export function SessionOutline({
                 className={cx(
                   "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm",
                   current?.ex === i ? "bg-ink-700 font-semibold" : "hover:bg-ink-800",
-                  complete && "text-ink-400",
                 )}
               >
-                <span>{e.name}</span>
-                <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                  {top > 0 && <span className="text-ink-300">{top.toLocaleString("es-ES")} kg</span>}
-                  <span className={complete ? "font-semibold text-lime-accent" : "text-ink-400"}>
-                    {done} de {e.sets.length}
+                <span className="min-w-0">
+                  <span className="block">{e.name}</span>
+                  <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs font-medium tabular-nums">
+                    {e.sets.map((s, k) => (
+                      <span key={k} className={s.done ? "text-lime-accent" : "text-ink-400"}>
+                        {s.weight > 0 ? `${s.weight.toLocaleString("es-ES")} kg × ${s.reps}` : `× ${s.reps}`}
+                      </span>
+                    ))}
                   </span>
+                </span>
+                <span className={cx("shrink-0 tabular-nums", complete ? "font-semibold text-lime-accent" : "text-ink-400")}>
+                  {done} de {e.sets.length}
                 </span>
               </button>
             </li>
