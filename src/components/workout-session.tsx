@@ -56,6 +56,11 @@ const emptySet = (from?: SessionSet): SessionSet => ({
   warmup: false,
 });
 
+/** Un número fuera de rango haría fallar el guardado de toda la sesión. */
+function clamp(value: string, max: number) {
+  return Math.min(max, Math.max(0, Number(value) || 0));
+}
+
 /** Lo que se hizo en esa misma serie la última vez. */
 function previousSet(last: { reps: number; weight: number } | undefined, warmup: boolean) {
   if (!last || warmup) return "—";
@@ -490,10 +495,14 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                 desc.
                 <input
                   type="number"
-                  value={ex.restSec}
+                  inputMode="numeric"
+                  aria-label={`Segundos de descanso de ${ex.name}`}
+                  value={ex.restSec || ""}
+                  placeholder="0"
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) =>
                     mutate((draft) => {
-                      draft[exIdx].restSec = Number(e.target.value) || 0;
+                      draft[exIdx].restSec = clamp(e.target.value, 900);
                       return draft;
                     })
                   }
@@ -572,7 +581,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                   onFocus={(e) => e.target.select()}
                   value={set.weight || ""}
                   placeholder="0"
-                  onChange={(e) => updateSet(exIdx, setIdx, { weight: Number(e.target.value) || 0 })}
+                  onChange={(e) => updateSet(exIdx, setIdx, { weight: clamp(e.target.value, 2000) })}
                   className="h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-base font-semibold tabular-nums"
                 />
 
@@ -583,7 +592,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                   onFocus={(e) => e.target.select()}
                   value={set.reps || ""}
                   placeholder="0"
-                  onChange={(e) => updateSet(exIdx, setIdx, { reps: Number(e.target.value) || 0 })}
+                  onChange={(e) => updateSet(exIdx, setIdx, { reps: clamp(e.target.value, 1000) })}
                   className="h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-base font-semibold tabular-nums"
                 />
 
@@ -594,7 +603,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
                   max={10}
                   value={set.rpe ?? ""}
                   placeholder="—"
-                  onChange={(e) => updateSet(exIdx, setIdx, { rpe: e.target.value ? Number(e.target.value) : null })}
+                  onChange={(e) => updateSet(exIdx, setIdx, { rpe: clamp(e.target.value, 10) || null })}
                   className="hidden h-11 w-full rounded-lg border border-ink-700 bg-ink-900 px-1 text-center text-sm sm:block"
                 />
 

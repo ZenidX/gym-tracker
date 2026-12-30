@@ -86,9 +86,9 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
 
       <div className={showWeight ? "grid grid-cols-2 gap-3" : ""}>
         {showWeight && (
-          <Stepper label="Kilos" value={set.weight} step={Math.min(2.5, stepFor(set.weight || 10))} onChange={(weight) => onChange({ weight })} />
+          <Stepper label="Kilos" max={2000} value={set.weight} step={Math.min(2.5, stepFor(set.weight || 10))} onChange={(weight) => onChange({ weight })} />
         )}
-        <Stepper label="Repeticiones" value={set.reps} step={1} onChange={(reps) => onChange({ reps })} />
+        <Stepper label="Repeticiones" max={1000} value={set.reps} step={1} onChange={(reps) => onChange({ reps })} />
       </div>
 
       {set.done ? (
@@ -125,9 +125,9 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
   );
 }
 
-function Stepper({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, step, max, onChange }: { label: string; value: number; step: number; max: number; onChange: (v: number) => void }) {
   const id = `stepper-${label}`;
-  const move = (by: number) => onChange(Math.max(0, round(value + by, 2)));
+  const move = (by: number) => onChange(Math.min(max, Math.max(0, round(value + by, 2))));
   return (
     <div className="card p-3 text-center">
       <label htmlFor={id} className="text-xs font-medium text-ink-400">
@@ -142,7 +142,7 @@ function Stepper({ label, value, step, onChange }: { label: string; value: numbe
         value={value || ""}
         placeholder="0"
         onFocus={(e) => e.target.select()}
-        onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
+        onChange={(e) => onChange(Math.min(max, Math.max(0, Number(e.target.value) || 0)))}
         className="w-full bg-transparent py-1 text-center text-4xl font-black tabular-nums outline-none"
       />
       <div className="grid grid-cols-2 gap-2">
