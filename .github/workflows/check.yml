@@ -45,6 +45,7 @@ jobs:
       - run: npm run build
       - name: Several accounts, nobody sees anybody else's data
         run: |
+          cp -r public .next/standalone/
           HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js > server.log 2>&1 &
           timeout 30 sh -c 'until curl -sf http://127.0.0.1:3000/login > /dev/null; do sleep 1; done'
           node --test tests/e2e/accounts.mjs || { cat server.log; exit 1; }
