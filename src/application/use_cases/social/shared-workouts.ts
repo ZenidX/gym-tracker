@@ -1,6 +1,7 @@
 // Use cases del BC social: ver entrenos de otros, reaccionar y copiarlos.
 
 import { NotFoundError, ValidationError } from "@/application/errors";
+import type { Notify } from "@/application/ports/notifications/notification-ports";
 import type {
   Reactions,
   SharedWorkout,
@@ -8,7 +9,7 @@ import type {
 } from "@/application/ports/social/social-repository-port";
 import { relationTo, requireProfile } from "@/application/use_cases/social/people";
 import type { CreateRoutineUseCase } from "@/application/use_cases/training/save-routine";
-import type { ProfileProps } from "@/domain/entities/social/profile";
+import type { Profile, ProfileProps } from "@/domain/entities/social/profile";
 import { canSeeWorkout } from "@/domain/services/social/access";
 
 type Deps = { socialRepo: SocialRepositoryPort };
@@ -88,13 +89,13 @@ function toDto(w: SharedWorkout, author: ProfileProps, r: Reactions | undefined,
 
 /** El entreno, solo si esta persona puede verlo. Si no, es como si no existiera. */
 async function visibleWorkout(repo: SocialRepositoryPort, viewerId: string, workoutId: string) {
-  await requireProfile(repo, viewerId);
+  const viewer = await requireProfile(repo, viewerId);
   const workout = await repo.findWorkout(workoutId);
   const owner = workout && (await repo.findProfile(workout.owner_id));
   if (!workout || !owner || !canSeeWorkout(await relationTo(repo, viewerId, owner), workout.hidden)) {
     throw new NotFoundError("Entrenamiento no encontrado");
   }
-  return { workout, owner };
+  return { workout, owner, viewer };
 }
 
 export class GetFeedUseCase {
@@ -161,19 +162,33 @@ export class GetSharedWorkoutUseCase {
 }
 
 export class ReactUseCase {
-  constructor(private readonly deps: Deps) {}
+  constructor(private readonly deps: Deps & { notify: Notify }) {}
 
   async like(userId: string, workoutId: string, liked: boolean): Promise<void> {
-    const { workout } = await visibleWorkout(this.deps.socialRepo, userId, workoutId);
+    const { workout, viewer } = await visibleWorkout(this.deps.socialRepo, userId, workoutId);
     await this.deps.socialRepo.setLike(workout, userId, liked);
+    if (liked) this.tell(workout, viewer, "like", `Le gusta tu entreno: ${workout.title}`);
   }
 
   async comment(userId: string, workoutId: string, raw: unknown): Promise<void> {
     const text = typeof raw === "string" ? raw.trim() : "";
     if (!text) throw new ValidationError("Escribe algo");
     if (text.length > MAX_COMMENT) throw new ValidationError(`Como mucho ${MAX_COMMENT} caracteres`);
-    const { workout } = await visibleWorkout(this.deps.socialRepo, userId, workoutId);
+    const { workout, viewer } = await visibleWorkout(this.deps.socialRepo, userId, workoutId);
     await this.deps.socialRepo.addComment(workout, userId, text);
+    this.tell(workout, viewer, "comment", text);
+  }
+
+  /** A quien hizo el entreno, salvo que se responda a sí mismo. */
+  private tell(workout: SharedWorkout, from: Profile, kind: "like" | "comment", body: string): void {
+    if (workout.owner_id === from.id.value) return;
+    this.deps.notify(workout.owner_id, {
+      title: from.name,
+      body,
+      url: `/entreno/${workout.id}`,
+      tag: `${kind}:${workout.id}:${from.username}`,
+      ttlSec: 86_400,
+    });
   }
 
   /** Lo borra quien lo escribió o el dueño del entreno. */

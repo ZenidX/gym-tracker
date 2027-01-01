@@ -2,6 +2,7 @@ import { requireUserPage } from "@/infrastructure/auth/auth";
 import { container } from "@/infrastructure/container";
 import { appVersion } from "@/infrastructure/http/version";
 import { MobileHeader, Sidebar, TabBar } from "@/infrastructure/ui/nav";
+import { PushSync } from "@/infrastructure/ui/push-settings";
 import { UpdateNotice } from "@/infrastructure/ui/update-notice";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh">
+      <PushSync />
       <UpdateNotice current={appVersion()} />
       <Sidebar userName={user.name} unread={unread} />
       <div className="flex min-w-0 flex-1 flex-col">

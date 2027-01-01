@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/infrastructure/http/client";
+import { syncPush } from "./push";
 
 /** Contraseña, copia de los datos y borrado de la cuenta. */
 export function AccountSecurity() {
@@ -28,6 +29,7 @@ export function AccountSecurity() {
     e.preventDefault();
     void run("password", async () => {
       await api("/api/auth/password", { method: "POST", json: { current, next } });
+      await syncPush().catch(() => {});
       setCurrent("");
       setNext("");
       return "Contraseña cambiada. Se ha cerrado la sesión en tus otros dispositivos.";

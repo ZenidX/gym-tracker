@@ -43,6 +43,6 @@ export const config = {
     // Todo salvo estáticos y las rutas de autenticación (login/registro/logout).
     // `media` queda fuera a propósito: son las fotos del catálogo público de
     // ejercicios y el optimizador de imágenes las pide sin cookie de sesión.
-    "/((?!_next/static|_next/image|media/|favicon.ico|manifest.webmanifest|icon.svg|api/auth/login|api/auth/register|api/auth/logout|api/auth/reset).*)",
+    "/((?!_next/static|_next/image|media/|favicon.ico|manifest.webmanifest|icon.svg|icon-|apple-icon.png|badge.png|sw.js|api/auth/login|api/auth/register|api/auth/logout|api/auth/reset).*)",
   ],
 };

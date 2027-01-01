@@ -1,5 +1,6 @@
 import type { AccountRepositoryPort } from "@/application/ports/identity/account-repository-port";
 import { dbConnect } from "./db";
+import { PushDeviceModel, RestReminderModel } from "./notification-models";
 import { MongooseSocialRepository } from "./social-repository";
 import { BodyLog, CoachMessage, Exercise, Routine, User, Workout } from "./models";
 
@@ -20,6 +21,8 @@ export class MongooseAccountRepository implements AccountRepositoryPort {
     // Los tokens llevan la hora en segundos: se redondea para no invalidar el nuevo.
     const sessionsValidFrom = new Date(Math.floor(at.getTime() / 1000) * 1000);
     await User.updateOne({ _id: userId }, { $set: { passwordHash, sessionsValidFrom, resetDigest: null, resetExpiresAt: null } });
+    // Como las sesiones: los otros dispositivos dejan de recibir avisos.
+    await PushDeviceModel.deleteMany({ userId });
   }
 
   async saveResetToken(userId: string, resetDigest: string, resetExpiresAt: Date) {
@@ -54,13 +57,15 @@ export class MongooseAccountRepository implements AccountRepositoryPort {
     const owned = await Promise.all(
       Object.entries(OWNED).map(async ([key, model]) => [key, await model.find({ userId }).select("-__v").lean()] as const),
     );
-    return { account, ...Object.fromEntries(owned), social: await this.social.exportOf(userId) };
+    // Las claves del dispositivo no se sacan: con ellas se le pueden mandar avisos.
+    const pushDevices = await PushDeviceModel.find({ userId }).select("createdAt -_id").lean();
+    return { account, ...Object.fromEntries(owned), pushDevices, social: await this.social.exportOf(userId) };
   }
 
   async deleteWithData(userId: string) {
     await dbConnect();
     await this.social.leave(userId);
-    await Promise.all(Object.values(OWNED).map((model) => model.deleteMany({ userId })));
+    await Promise.all([...Object.values(OWNED), PushDeviceModel, RestReminderModel].map((model) => model.deleteMany({ userId })));
     return (await User.deleteOne({ _id: userId })).deletedCount > 0;
   }
 }

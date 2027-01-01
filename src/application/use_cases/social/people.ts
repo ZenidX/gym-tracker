@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/application/errors";
+import type { Notify } from "@/application/ports/notifications/notification-ports";
 import type { SocialRepositoryPort } from "@/application/ports/social/social-repository-port";
 import { Profile, type ProfileProps } from "@/domain/entities/social/profile";
 import { canSeeWorkouts, newFollowStatus, type FollowStatus, type Relation } from "@/domain/services/social/access";
@@ -186,15 +187,24 @@ export class ListPeopleUseCase {
 }
 
 export class FollowUseCase {
-  constructor(private readonly deps: Deps) {}
+  constructor(private readonly deps: Deps & { notify: Notify }) {}
 
   async follow(userId: string, username: string): Promise<{ follow: FollowStatus }> {
     const repo = this.deps.socialRepo;
-    await requireProfile(repo, userId);
+    const me = await requireProfile(repo, userId);
     const { person, relation } = await findPerson(repo, userId, username);
     if (relation.is_self) throw new ValidationError("No puedes seguirte a ti");
     const follow = relation.follow ?? newFollowStatus(person.is_private);
-    if (!relation.follow) await repo.addFollow(userId, person.id.value, follow);
+    if (!relation.follow) {
+      await repo.addFollow(userId, person.id.value, follow);
+      this.deps.notify(person.id.value, {
+        title: me.name,
+        body: follow === "pendiente" ? "Quiere seguirte" : "Ha empezado a seguirte",
+        url: "/gente/actividad",
+        tag: `follow:${me.username}`,
+        ttlSec: 86_400,
+      });
+    }
     return { follow };
   }
 
@@ -206,6 +216,14 @@ export class FollowUseCase {
   async accept(userId: string, username: string): Promise<void> {
     const { person } = await findPerson(this.deps.socialRepo, userId, username);
     if (!(await this.deps.socialRepo.acceptFollow(person.id.value, userId))) throw new NotFoundError("Solicitud no encontrada");
+    const me = await requireProfile(this.deps.socialRepo, userId);
+    this.deps.notify(person.id.value, {
+      title: me.name,
+      body: "Ya puedes ver sus entrenos",
+      url: `/perfil/${me.username}`,
+      tag: `accept:${me.username}`,
+      ttlSec: 86_400,
+    });
   }
 
   /** Rechaza una solicitud o deja de tener a alguien como seguidor. */

@@ -1,6 +1,7 @@
 // Varias cuentas contra la app construida y un Mongo vacío: nadie ve ni toca lo
 // de otra persona. Crea y borra cuentas, así que solo corre en GitHub Actions.
 import assert from "node:assert/strict";
+import { createECDH, randomBytes } from "node:crypto";
 import { test } from "node:test";
 
 assert.ok(process.env.CI, "Solo en CI: escribe en la base de datos que tenga delante");
@@ -203,6 +204,39 @@ test("la versión no cambia mientras no se despliegue", async () => {
   const { version } = await bea.ok("GET", "/api/version");
   assert.equal((await bea.ok("GET", "/api/version")).version, version);
   assert.ok((await bea.call("GET", "/")).text.includes(version), "la página y la API dicen la misma");
+});
+
+test("avisos: cada cual en sus dispositivos, y solo a servicios conocidos", async () => {
+  const N = "/api/notifications";
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const keys = { p256dh: ecdh.getPublicKey("base64url"), auth: randomBytes(16).toString("base64url") };
+  const device = { endpoint: "https://fcm.googleapis.com/fcm/send/ci", keys };
+  const key = (await ana.ok("GET", `${N}/key`)).publicKey;
+  assert.equal(key.length, 87);
+  assert.equal((await bea.ok("GET", `${N}/key`)).publicKey, key, "las claves son las mismas para todos");
+
+  for (const endpoint of ["http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://fcm.googleapis.com.evil.test/x", "https://fcm.googleapis.com:8443/x", "nada"]) {
+    await ana.denied("POST", `${N}/devices`, { ...device, endpoint }, [422]);
+  }
+  await ana.ok("POST", `${N}/devices`, device);
+  await bea.denied("POST", `${N}/test`, { endpoint: device.endpoint }, [404]);
+  await bea.ok("DELETE", `${N}/devices`, { endpoint: device.endpoint });
+  const exported = (await ana.call("GET", "/api/auth/account")).text;
+  assert.equal(JSON.parse(exported).pushDevices.length, 1, "bea no ha podido quitárselo");
+  assert.ok(!exported.includes(keys.auth) && !exported.includes(device.endpoint));
+
+  const rest = { workoutId: own.workout, inMs: 600_000, next: "Sentadilla" };
+  await ana.ok("PUT", `${N}/rest`, rest);
+  await ana.ok("PUT", `${N}/rest`, { ...rest, inMs: 500_000 });
+  await ana.ok("DELETE", `${N}/rest`);
+  await ana.denied("PUT", `${N}/rest`, { ...rest, inMs: 1e9 }, [422]);
+  await ana.ok("DELETE", `${N}/devices`, { endpoint: device.endpoint });
+  await ana.denied("POST", `${N}/test`, { endpoint: device.endpoint }, [404]);
+  await new Person("nadie").denied("PUT", `${N}/rest`, rest, [401]);
+  for (const file of ["/sw.js", "/icon-192.png", "/apple-icon.png", "/badge.png"]) {
+    assert.equal((await new Person("nadie").call("GET", file)).status, 200, file);
+  }
 });
 
 test("salir y volver a entrar", async () => {

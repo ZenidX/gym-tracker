@@ -16,6 +16,8 @@ import { displayName } from "@/domain/services/catalog/exercise-names";
 import { inCircuit, nextPending, type SetPosition } from "@/domain/services/training/session-order";
 import { CircuitMode } from "./circuit-mode";
 import { GuidedSession } from "./guided-session";
+import { remindRest } from "./push";
+import { PushPrompt } from "./push-settings";
 import { SessionOutline } from "./session-outline";
 import { splitNotes, VideoLink } from "./video-link";
 
@@ -122,6 +124,17 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       // ídem
     }
   }, [rest, restKey]);
+
+  /* Y el servidor avisa al móvil cuando acaba, por si está bloqueado. */
+  const restEndsAt = rest?.endsAt ?? null;
+  const restNext = rest?.next ?? null;
+  const reminded = useRef(0);
+  useEffect(() => {
+    if (restEndsAt) remindRest({ workoutId: initial.id, endsAt: restEndsAt, next: restNext });
+    // Si ya había acabado no se cancela: puede estar sonando en otro dispositivo.
+    else if (reminded.current > Date.now()) remindRest(null);
+    reminded.current = restEndsAt ?? 0;
+  }, [restEndsAt, restNext, initial.id]);
 
   /* La forma de hacer los circuitos se recuerda de un entreno a otro. */
   useEffect(() => {
@@ -341,6 +354,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
         method: "PATCH",
         json: { title, notes, exercises, status: "finalizado" },
       });
+      setRest(null);
       router.push(`/historial/${initial.id}`);
       router.refresh();
     } catch {
@@ -353,6 +367,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     if (!confirm(question)) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await api(`/api/workouts/${initial.id}`, { method: "DELETE" });
+    setRest(null);
     router.push("/");
     router.refresh();
   }
@@ -409,6 +424,8 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
           </ol>
         </details>
       )}
+
+      <PushPrompt />
 
       {exercises.length > 0 && (
         <div role="group" aria-label="Cómo ver la sesión" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-850 p-1 lg:hidden">

@@ -8,11 +8,16 @@
 import { ProgressionService } from "@/domain/services/training/progression-service";
 import { MongooseAccountRepository } from "./persistence/mongoose/account-repository";
 import { secrets } from "./auth/secrets";
+import { scheduler } from "./notifications/scheduler";
+import { vapidKeys } from "./notifications/vapid-keys";
+import { WebPushSender } from "./notifications/web-push-sender";
 import { MongooseExerciseRepository } from "./persistence/mongoose/exercise-repository";
+import { MongoosePushDeviceRepository, MongooseRestReminderRepository } from "./persistence/mongoose/notification-repository";
 import { MongooseRoutineRepository } from "./persistence/mongoose/routine-repository";
 import { MongooseSocialRepository } from "./persistence/mongoose/social-repository";
 import { MongooseWorkoutRepository } from "./persistence/mongoose/workout-repository";
 
+import type { Notify } from "@/application/ports/notifications/notification-ports";
 import { SessionPlanner } from "@/application/services/session-planner";
 import {
   ChangePasswordUseCase,
@@ -20,6 +25,8 @@ import {
   IssuePasswordResetUseCase,
   ResetPasswordUseCase,
 } from "@/application/use_cases/identity/manage-password";
+import { DevicesUseCase, NotifyUseCase } from "@/application/use_cases/notifications/devices";
+import { RestReminderUseCase } from "@/application/use_cases/notifications/rest-reminder";
 import {
   BlockUseCase,
   FollowUseCase,
@@ -64,6 +71,11 @@ function build() {
   const socialRepo = new MongooseSocialRepository();
   const accountRepo = new MongooseAccountRepository(socialRepo);
   const identity = { accountRepo, secrets };
+  const deviceRepo = new MongoosePushDeviceRepository();
+  const push = { deviceRepo, sender: new WebPushSender(vapidKeys) };
+  const notifyUseCase = new NotifyUseCase(push);
+  const notify: Notify = (userId, message) =>
+    void notifyUseCase.execute(userId, message).catch((err) => console.error("[push]", err));
   const createRoutine = new CreateRoutineUseCase({ routineRepo });
   const planner = new SessionPlanner({ workoutRepo, exerciseRepo, progression: new ProgressionService() });
 
@@ -82,14 +94,18 @@ function build() {
       leave: new LeaveSocialUseCase({ socialRepo }),
       getProfile: new GetProfileUseCase({ socialRepo }),
       people: new ListPeopleUseCase({ socialRepo }),
-      follow: new FollowUseCase({ socialRepo }),
+      follow: new FollowUseCase({ socialRepo, notify }),
       block: new BlockUseCase({ socialRepo }),
       feed: new GetFeedUseCase({ socialRepo }),
       getWorkout: new GetSharedWorkoutUseCase({ socialRepo }),
-      react: new ReactUseCase({ socialRepo }),
+      react: new ReactUseCase({ socialRepo, notify }),
       hideWorkout: new HideWorkoutUseCase({ socialRepo }),
       copyWorkout: new CopyWorkoutUseCase({ socialRepo, createRoutine }),
       activity: new GetActivityUseCase({ socialRepo }),
+    },
+    notifications: {
+      devices: new DevicesUseCase(push),
+      rest: new RestReminderUseCase({ restRepo: new MongooseRestReminderRepository(), deviceRepo, scheduler, notify: notifyUseCase }),
     },
     training: {
       startWorkout: new StartWorkoutUseCase({ workoutRepo, routineRepo, planner }),

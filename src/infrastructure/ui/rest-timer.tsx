@@ -36,10 +36,13 @@ export function RestTimer({ endsAt, next, floating = false, onExtend, onDone }: 
   useEffect(() => {
     if (left > 0 || finished.current) return;
     finished.current = true;
-    beep();
-    navigator.vibrate?.([200, 80, 200]);
+    // Al desbloquear el móvil bastante después, pitar ya no dice nada.
+    if (Date.now() - endsAt < 5_000) {
+      beep();
+      navigator.vibrate?.([200, 80, 200]);
+    }
     onDoneRef.current();
-  }, [left]);
+  }, [left, endsAt]);
 
   return (
     <div

@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   description: "Registro de entrenamientos, rutinas y progreso",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Gym" },
+  icons: { apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {

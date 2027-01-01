@@ -38,6 +38,12 @@ src/
   entreno como plan. Sin perfil no se ve nada de nadie ni de ti. Quién ve qué se decide solo en
   `src/domain/services/social/access.ts`; notas, RPE y medidas nunca salen hacia otra persona.
 
+- **Avisos en el móvil** (`notifications` en application, `public/sw.js`): fin del descanso y novedades de
+  Gente, por Web Push. El descanso lo cuenta el servidor, porque con el móvil bloqueado el navegador
+  para la página. Se guarda en Mongo y se retoma al arrancar (`src/instrumentation.ts`). Las claves se
+  crean solas la primera vez (colección `pushkeys`): si se pierden, hay que activar cada móvil otra vez.
+  Los temporizadores viven en el proceso, así que la app tiene que correr en un solo contenedor.
+
 - **Progresión automática** (`src/domain/services/training/progression-service.ts`): doble progresión. Al cargar
   una sesión desde rutina, cada ejercicio se prellena mirando las dos últimas veces
   que se hizo: si se cerraron todas las series en el tope del rango sube el peso

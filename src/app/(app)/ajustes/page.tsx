@@ -5,6 +5,7 @@ import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models"
 import { container } from "@/infrastructure/container";
 import { LogoutButton } from "@/infrastructure/ui/logout-button";
 import { AccountSecurity } from "@/infrastructure/ui/account-security";
+import { PushSettings } from "@/infrastructure/ui/push-settings";
 import { SettingsForm } from "@/infrastructure/ui/settings-form";
 import { IconChevron, IconShield, IconSpark } from "@/infrastructure/ui/icons";
 
@@ -78,6 +79,8 @@ export default async function AjustesPage() {
         </div>
         <IconChevron className="h-5 w-5 shrink-0 text-ink-400" />
       </Link>
+
+      <PushSettings />
 
       <SettingsForm
         initial={{ name: user.name, email: user.email, heightCm: user.heightCm ?? null }}

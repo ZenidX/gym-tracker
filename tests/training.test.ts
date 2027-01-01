@@ -4,6 +4,8 @@ import { test } from "node:test";
 import type { ExerciseRepositoryPort } from "@/application/ports/catalog/exercise-repository-port";
 import type { RoutineRepositoryPort } from "@/application/ports/training/routine-repository-port";
 import type { WorkoutRepositoryPort } from "@/application/ports/training/workout-repository-port";
+import type { RestReminder } from "@/application/ports/notifications/notification-ports";
+import { RestReminderUseCase } from "@/application/use_cases/notifications/rest-reminder";
 import { SessionPlanner } from "@/application/services/session-planner";
 import { AlignHistoryUseCase } from "@/application/use_cases/training/align-history";
 import { GetTodayUseCase } from "@/application/use_cases/training/get-today";
@@ -258,4 +260,42 @@ test("el usuario propuesto sale del nombre y siempre es válido", () => {
     const username = Profile.suggest(name, 12);
     assert.equal(Profile.create({ user_id: USER, username, name, bio: "", is_private: true }).username, username);
   }
+});
+
+test("el fin del descanso avisa una vez, y no si se ha cambiado o cancelado", async () => {
+  const jobs: { when: Date; job: () => Promise<void> }[] = [];
+  const sent: string[] = [];
+  let saved: RestReminder | null = null;
+  const rest = new RestReminderUseCase({
+    restRepo: {
+      save: async (r) => void (saved = r),
+      cancel: async () => void (saved = null),
+      take: async (_user, at) => {
+        const found = saved?.fire_at.getTime() === at.getTime() ? saved : null;
+        if (found) saved = null;
+        return found;
+      },
+      pending: async () => (saved ? [saved] : []),
+    },
+    deviceRepo: { listOf: async () => [{ endpoint: "x", p256dh: "", auth: "" }], save: async () => {}, remove: async () => {}, removeOf: async () => {} },
+    scheduler: { at: (when, job) => void jobs.push({ when, job }) },
+    notify: { execute: async (_user, m) => void sent.push(m.body) },
+  });
+  const start = (inMs: number, next: string) => rest.start(USER, { workoutId: oid(), inMs, next });
+  const runAll = async () => { for (const j of jobs.splice(0)) await j.job(); };
+
+  await start(1000, "Remo");
+  await start(2000, "Zancada");
+  await runAll();
+  assert.deepEqual(sent, ["Toca: Zancada"], "solo el último descanso");
+
+  await start(1000, "Curl");
+  await rest.cancel(USER);
+  await runAll();
+  assert.equal(sent.length, 1, "cancelado no suena");
+
+  await start(1000, "Press");
+  await rest.resume();
+  await runAll();
+  assert.deepEqual(sent.slice(1), ["Toca: Press"], "tras reiniciar suena, y una sola vez");
 });
