@@ -37,6 +37,14 @@ export class Profile extends AggregateRoot<UserId> {
     return username.trim().replace(/^@/, "").toLowerCase();
   }
 
+  /** Propuesta a partir del nombre: «Xavi Lara» → xavilara, xavilara2… */
+  static suggest(name: string, attempt = 1): string {
+    const plain = name.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const base = plain.length >= 3 ? plain : `gym${plain}`;
+    const suffix = attempt > 1 ? String(attempt) : "";
+    return base.slice(0, 20 - suffix.length) + suffix;
+  }
+
   toProps(): ProfileProps {
     return { user_id: this.id.value, username: this.username, name: this.name, bio: this.bio, is_private: this.is_private };
   }

@@ -51,12 +51,15 @@ export function ProfileForm({ initial, isNew }: { initial: Initial; isNew: boole
   return (
     <form onSubmit={save} className="card max-w-xl space-y-4">
       <div>
-        <label className="label" htmlFor="username">Usuario</label>
+        <label className="label" htmlFor="username">Tu @</label>
+        <div className="relative">
+        <span aria-hidden className="absolute inset-y-0 left-3 flex items-center text-sm text-ink-400">@</span>
         <input
           id="username" required minLength={3} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          className="input" value={form.username} placeholder="letras, números o _"
+          className="input pl-8" value={form.username} placeholder="letras, números o _"
           onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })}
         />
+        </div>
       </div>
       <div>
         <label className="label" htmlFor="profile-name">Nombre que se ve</label>
@@ -101,7 +104,7 @@ export function ProfileForm({ initial, isNew }: { initial: Initial; isNew: boole
       </p>
 
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      <button type="submit" disabled={busy} className="btn-primary w-full">{isNew ? "Crear perfil" : "Guardar"}</button>
+      <button type="submit" disabled={busy} className="btn-primary w-full">{isNew ? "Empezar" : "Guardar"}</button>
       {!isNew && (
         <button type="button" onClick={leave} disabled={busy} className="btn-danger w-full">Quitar mi perfil</button>
       )}

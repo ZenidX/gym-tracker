@@ -99,6 +99,19 @@ export class GetOwnProfileUseCase {
   }
 }
 
+export class SuggestUsernameUseCase {
+  constructor(private readonly deps: Deps) {}
+
+  /** Un usuario libre parecido al nombre; vacío si hay demasiados iguales. */
+  async execute(name: string): Promise<string> {
+    for (let attempt = 1; attempt <= 20; attempt++) {
+      const username = Profile.suggest(name, attempt);
+      if (!(await this.deps.socialRepo.findProfileByUsername(username))) return username;
+    }
+    return "";
+  }
+}
+
 export class LeaveSocialUseCase {
   constructor(private readonly deps: Deps) {}
 

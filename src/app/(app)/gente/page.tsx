@@ -18,9 +18,9 @@ export default async function GentePage() {
       <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Gente</h1>
-          <p className="mt-1 text-sm text-ink-400">Crea tu perfil para seguir a otros y que te sigan. Hasta entonces nadie ve nada tuyo.</p>
+          <p className="mt-1 text-sm text-ink-400">Elige con qué nombre te encuentran y quién ve tus entrenos. Tu cuenta es la misma: sigues entrando con tu email.</p>
         </div>
-        <ProfileForm isNew initial={{ username: "", name: user.name, bio: "", isPrivate: true }} />
+        <ProfileForm isNew initial={{ username: await social.suggestUsername.execute(user.name), name: user.name, bio: "", isPrivate: true }} />
       </div>
     );
   }

@@ -28,6 +28,7 @@ import {
   LeaveSocialUseCase,
   ListPeopleUseCase,
   SaveProfileUseCase,
+  SuggestUsernameUseCase,
 } from "@/application/use_cases/social/people";
 import {
   CopyWorkoutUseCase,
@@ -77,6 +78,7 @@ function build() {
     social: {
       saveProfile: new SaveProfileUseCase({ socialRepo }),
       getOwnProfile: new GetOwnProfileUseCase({ socialRepo }),
+      suggestUsername: new SuggestUsernameUseCase({ socialRepo }),
       leave: new LeaveSocialUseCase({ socialRepo }),
       getProfile: new GetProfileUseCase({ socialRepo }),
       people: new ListPeopleUseCase({ socialRepo }),

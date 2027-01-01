@@ -12,6 +12,7 @@ import { CreateRoutineUseCase } from "@/application/use_cases/training/save-rout
 import { StartWorkoutUseCase } from "@/application/use_cases/training/start-workout";
 import { UpdateWorkoutUseCase } from "@/application/use_cases/training/update-workout";
 import { Workout } from "@/domain/entities/training/workout";
+import { Profile } from "@/domain/entities/social/profile";
 import type { Routine } from "@/domain/entities/training/routine";
 import { ProgressionService } from "@/domain/services/training/progression-service";
 import { nextInCycle } from "@/domain/services/training/plan-cycle-service";
@@ -245,4 +246,13 @@ test("seguir un entreno a medias conserva lo hecho, su fecha y el tiempo entrena
   w.finish(new Date(resumed.getTime() + 600_000));
   assert.equal(w.duration_sec, trained + 600);
   assert.equal(w.date, day);
+});
+
+test("el usuario propuesto sale del nombre y siempre es válido", () => {
+  assert.equal(Profile.suggest("Xavi Lara"), "xavilara");
+  assert.equal(Profile.suggest("Íñigo Núñez", 2), "inigonunez2");
+  for (const name of ["李", "A", "Un nombre larguísimo de verdad que no cabe"]) {
+    const username = Profile.suggest(name, 12);
+    assert.equal(Profile.create({ user_id: USER, username, name, bio: "", is_private: true }).username, username);
+  }
 });

@@ -129,12 +129,13 @@ test("gente: cada cual decide quién ve sus entrenos", async () => {
 
   // Sin perfil no hay nada que ver ni que hacer.
   await bea.denied("GET", `${S}/feed`);
-  assert.ok((await bea.call("GET", "/gente")).text.includes("Crear perfil"));
+  assert.ok((await bea.call("GET", "/gente")).text.includes("Elige con qué nombre"));
   await bea.denied("PUT", `${S}/profile`, { username: "a b", name: "Bea", isPrivate: false }, [422]);
   await bea.ok("PUT", `${S}/profile`, { username: "bea", name: "Bea", isPrivate: false });
   await bea.denied("GET", see);
   await ana.ok("PUT", `${S}/profile`, { username: "Ana", name: "Ana", isPrivate: true });
   await root.denied("PUT", `${S}/profile`, { username: "ana", name: "Otra", isPrivate: true }, [409]);
+  assert.ok((await root.call("GET", "/gente")).text.includes('value="root"'), "propone un usuario");
 
   // Privado: se encuentra a la persona, no sus entrenos.
   assert.equal((await bea.ok("GET", `${S}/people?q=ana`))[0].username, "ana");
