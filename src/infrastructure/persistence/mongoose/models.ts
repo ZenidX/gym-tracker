@@ -196,6 +196,8 @@ const WorkoutSchema = new Schema(
     exercises: { type: [WorkoutExerciseSchema], default: [] },
     totalVolume: { type: Number, default: 0 },
     totalSets: { type: Number, default: 0 },
+    /** «Solo yo»: no lo ve nadie en la parte social. Lo gestiona social-repository. */
+    hiddenFromPeople: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

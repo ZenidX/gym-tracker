@@ -1,11 +1,14 @@
 import type { AccountRepositoryPort } from "@/application/ports/identity/account-repository-port";
 import { dbConnect } from "./db";
+import { MongooseSocialRepository } from "./social-repository";
 import { BodyLog, CoachMessage, Exercise, Routine, User, Workout } from "./models";
 
 /** Todo lo que pertenece a una persona. Una colección nueva con userId va aquí. */
 const OWNED = { workouts: Workout, routines: Routine, bodyLogs: BodyLog, exercises: Exercise, coachMessages: CoachMessage };
 
 export class MongooseAccountRepository implements AccountRepositoryPort {
+  constructor(private readonly social: MongooseSocialRepository) {}
+
   async passwordHashOf(userId: string) {
     await dbConnect();
     const u = await User.findById(userId).select("passwordHash").lean();
@@ -51,11 +54,12 @@ export class MongooseAccountRepository implements AccountRepositoryPort {
     const owned = await Promise.all(
       Object.entries(OWNED).map(async ([key, model]) => [key, await model.find({ userId }).select("-__v").lean()] as const),
     );
-    return { account, ...Object.fromEntries(owned) };
+    return { account, ...Object.fromEntries(owned), social: await this.social.exportOf(userId) };
   }
 
   async deleteWithData(userId: string) {
     await dbConnect();
+    await this.social.leave(userId);
     await Promise.all(Object.values(OWNED).map((model) => model.deleteMany({ userId })));
     return (await User.deleteOne({ _id: userId })).deletedCount > 0;
   }

@@ -9,6 +9,7 @@
 import { Types } from "mongoose";
 import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
 import { Workout as WorkoutModel } from "@/infrastructure/persistence/mongoose/models";
+import { Comment, Like } from "@/infrastructure/persistence/mongoose/social-models";
 import type {
   WorkoutListFilters,
   WorkoutRepositoryPort,
@@ -155,6 +156,8 @@ export class MongooseWorkoutRepository implements WorkoutRepositoryPort {
     await dbConnect();
     if (!Types.ObjectId.isValid(id)) return false;
     const res = await WorkoutModel.deleteOne({ _id: id, userId });
-    return res.deletedCount > 0;
+    if (res.deletedCount === 0) return false;
+    await Promise.all([Like.deleteMany({ workoutId: id }), Comment.deleteMany({ workoutId: id })]);
+    return true;
   }
 }

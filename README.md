@@ -34,6 +34,10 @@ src/
 
 ### Funcionalidad menos obvia
 
+- **Gente** (`social` en domain y application): perfiles, seguir, me gusta, comentarios y copiar un
+  entreno como plan. Sin perfil no se ve nada de nadie ni de ti. Quién ve qué se decide solo en
+  `src/domain/services/social/access.ts`; notas, RPE y medidas nunca salen hacia otra persona.
+
 - **Progresión automática** (`src/domain/services/training/progression-service.ts`): doble progresión. Al cargar
   una sesión desde rutina, cada ejercicio se prellena mirando las dos últimas veces
   que se hizo: si se cerraron todas las series en el tope del rango sube el peso

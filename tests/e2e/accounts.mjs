@@ -121,6 +121,83 @@ test("un entreno a medias se puede seguir, y solo lo sigue su dueña", async () 
   await ana.ok("DELETE", `/api/workouts/${id}`);
 });
 
+test("gente: cada cual decide quién ve sus entrenos", async () => {
+  const S = "/api/social";
+  const id = own.workout;
+  const see = `${S}/workouts/${id}`;
+  await ana.ok("PATCH", `/api/workouts/${id}`, { notes: "Nota íntima" });
+
+  // Sin perfil no hay nada que ver ni que hacer.
+  await bea.denied("GET", `${S}/feed`);
+  assert.ok((await bea.call("GET", "/gente")).text.includes("Crear perfil"));
+  await bea.denied("PUT", `${S}/profile`, { username: "a b", name: "Bea", isPrivate: false }, [422]);
+  await bea.ok("PUT", `${S}/profile`, { username: "bea", name: "Bea", isPrivate: false });
+  await bea.denied("GET", see);
+  await ana.ok("PUT", `${S}/profile`, { username: "Ana", name: "Ana", isPrivate: true });
+  await root.denied("PUT", `${S}/profile`, { username: "ana", name: "Otra", isPrivate: true }, [409]);
+
+  // Privado: se encuentra a la persona, no sus entrenos.
+  assert.equal((await bea.ok("GET", `${S}/people?q=ana`))[0].username, "ana");
+  assert.equal((await bea.ok("GET", `${S}/people/ana`)).canSee, false);
+  assert.equal((await bea.ok("POST", `${S}/people/ana/follow`)).follow, "pendiente");
+  const hiddenFromBea = async () => {
+    await bea.denied("GET", see);
+    await bea.denied("POST", `${see}/like`);
+    await bea.denied("POST", `${see}/comments`, { text: "hola" });
+    await bea.denied("POST", `${see}/copy`);
+    assert.ok(!(await bea.ok("GET", `${S}/feed`)).items.some((w) => w.id === id));
+    assert.deepEqual((await bea.ok("GET", `${S}/feed?de=ana`)).items, []);
+    assert.equal((await bea.call("GET", `/entreno/${id}`)).text.includes("Cuerpo entero"), false);
+  };
+  await hiddenFromBea();
+  await bea.denied("GET", "/perfil/ana/seguidores", undefined, [404]);
+
+  // Aceptada: lo ve, sin notas, y puede reaccionar y copiarlo.
+  await ana.ok("POST", `${S}/people/bea/follower`);
+  const shared = await bea.call("GET", see);
+  assert.equal(shared.status, 200);
+  assert.ok(!shared.text.includes("Nota íntima") && !shared.text.includes(ana.email) && !shared.text.includes("rpe"));
+  assert.ok((await bea.ok("GET", `${S}/feed`)).items.some((w) => w.id === id));
+  await bea.ok("POST", `${see}/like`);
+  await bea.ok("POST", `${see}/like`);
+  await bea.ok("POST", `${see}/comments`, { text: "¡Buena!" });
+  const mine = await ana.ok("GET", see);
+  assert.deepEqual([mine.workout.likes, mine.comments.length], [1, 1]);
+  await root.denied("DELETE", `${S}/comments/${mine.comments[0].id}`);
+  const copy = await bea.ok("POST", `${see}/copy`);
+  assert.equal((await bea.ok("GET", `/api/routines/${copy.id}`)).days[0].exercises.length, 1);
+  await bea.ok("DELETE", `/api/routines/${copy.id}`);
+  await bea.denied("PATCH", see, { hidden: true });
+  await bea.denied("PATCH", `/api/workouts/${id}`, { title: "robado" });
+  for (const path of ["/gente", "/gente/buscar?q=bea", "/gente/actividad", "/perfil/bea", "/perfil/ana/seguidores", "/ajustes/perfil", "/ajustes", `/entreno/${id}`, `/historial/${id}`]) {
+    assert.equal((await ana.call("GET", path)).status, 200, path);
+  }
+
+  // «Solo yo», dejar de aceptar y bloquear cierran de verdad.
+  await ana.ok("PATCH", see, { hidden: true });
+  await hiddenFromBea();
+  assert.equal((await ana.ok("GET", see)).workout.hidden, true);
+  await ana.ok("PATCH", see, { hidden: false });
+  await bea.ok("GET", see);
+  await ana.ok("DELETE", `${S}/people/bea/follower`);
+  await hiddenFromBea();
+  await ana.ok("PUT", `${S}/profile`, { username: "ana", name: "Ana", isPrivate: false });
+  await bea.ok("GET", see);
+  await ana.ok("POST", `${S}/people/bea/block`);
+  await hiddenFromBea();
+  await bea.denied("GET", `${S}/people/ana`);
+  await ana.denied("GET", `${S}/people/bea`);
+  assert.deepEqual(await bea.ok("GET", `${S}/people?q=ana`), []);
+  assert.equal((await ana.ok("GET", see)).comments.length, 0);
+  await ana.ok("DELETE", `${S}/people/bea/block`);
+  await bea.ok("GET", see);
+
+  // Quitar el perfil lo cierra todo y no toca los entrenos.
+  await ana.ok("DELETE", `${S}/profile`);
+  await hiddenFromBea();
+  await ana.ok("GET", `/api/workouts/${id}`);
+});
+
 test("la versión no cambia mientras no se despliegue", async () => {
   const { version } = await bea.ok("GET", "/api/version");
   assert.equal((await bea.ok("GET", "/api/version")).version, version);

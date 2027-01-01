@@ -6,6 +6,8 @@ import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
 import { Workout } from "@/infrastructure/persistence/mongoose/models";
 import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
 import { compactKg, formatClock, formatDate, formatDuration, round } from "@/infrastructure/ui/format";
+import { container } from "@/infrastructure/container";
+import { HideWorkoutToggle } from "@/infrastructure/ui/social/workout-actions";
 import { ResumeWorkoutButton } from "@/infrastructure/ui/resume-workout-button";
 import { DeleteWorkoutButton } from "@/infrastructure/ui/delete-workout-button";
 
@@ -37,6 +39,7 @@ export default async function DetalleEntrenoPage({ params }: { params: Promise<{
     notes: string;
   }[];
 
+  const profile = await container().social.getOwnProfile.execute(String(user._id));
   const pending = exercises.flatMap((e) => e.sets ?? []).filter((s) => !s.done).length;
 
   return (
@@ -118,6 +121,8 @@ export default async function DetalleEntrenoPage({ params }: { params: Promise<{
           );
         })}
       </div>
+
+      {profile && <HideWorkoutToggle id={String(w._id)} initial={w.hiddenFromPeople === true} />}
 
       <DeleteWorkoutButton id={String(w._id)} />
     </div>

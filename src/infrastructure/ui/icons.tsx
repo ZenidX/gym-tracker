@@ -131,3 +131,22 @@ export const IconLogout = ({ className = base }: P) => (
     <path d="M10 8 6 12l4 4M6 12h10" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+export const IconPeople = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6" strokeLinecap="round" />
+  </svg>
+);
+
+export const IconHeart = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+    <path d="M12 20s-8-4.8-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.2 12 20 12 20z" strokeLinejoin="round" />
+  </svg>
+);
+
+export const IconComment = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+    <path d="M4 5h16v11H10l-5 4v-4H4z" strokeLinejoin="round" />
+  </svg>
+);

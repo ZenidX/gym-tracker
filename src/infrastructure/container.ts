@@ -10,6 +10,7 @@ import { MongooseAccountRepository } from "./persistence/mongoose/account-reposi
 import { secrets } from "./auth/secrets";
 import { MongooseExerciseRepository } from "./persistence/mongoose/exercise-repository";
 import { MongooseRoutineRepository } from "./persistence/mongoose/routine-repository";
+import { MongooseSocialRepository } from "./persistence/mongoose/social-repository";
 import { MongooseWorkoutRepository } from "./persistence/mongoose/workout-repository";
 
 import { SessionPlanner } from "@/application/services/session-planner";
@@ -19,6 +20,23 @@ import {
   IssuePasswordResetUseCase,
   ResetPasswordUseCase,
 } from "@/application/use_cases/identity/manage-password";
+import {
+  BlockUseCase,
+  FollowUseCase,
+  GetOwnProfileUseCase,
+  GetProfileUseCase,
+  LeaveSocialUseCase,
+  ListPeopleUseCase,
+  SaveProfileUseCase,
+} from "@/application/use_cases/social/people";
+import {
+  CopyWorkoutUseCase,
+  GetActivityUseCase,
+  GetFeedUseCase,
+  GetSharedWorkoutUseCase,
+  HideWorkoutUseCase,
+  ReactUseCase,
+} from "@/application/use_cases/social/shared-workouts";
 import { StartWithPlanUseCase } from "@/application/use_cases/training/start-with-plan";
 import { AlignHistoryUseCase } from "@/application/use_cases/training/align-history";
 import { DeleteWorkoutUseCase } from "@/application/use_cases/training/delete-workout";
@@ -42,7 +60,8 @@ function build() {
   const workoutRepo = new MongooseWorkoutRepository();
   const routineRepo = new MongooseRoutineRepository();
   const exerciseRepo = new MongooseExerciseRepository();
-  const accountRepo = new MongooseAccountRepository();
+  const socialRepo = new MongooseSocialRepository();
+  const accountRepo = new MongooseAccountRepository(socialRepo);
   const identity = { accountRepo, secrets };
   const createRoutine = new CreateRoutineUseCase({ routineRepo });
   const planner = new SessionPlanner({ workoutRepo, exerciseRepo, progression: new ProgressionService() });
@@ -54,6 +73,21 @@ function build() {
       issuePasswordReset: new IssuePasswordResetUseCase(identity),
       resetPassword: new ResetPasswordUseCase(identity),
       deleteAccount: new DeleteAccountUseCase(identity),
+    },
+    social: {
+      saveProfile: new SaveProfileUseCase({ socialRepo }),
+      getOwnProfile: new GetOwnProfileUseCase({ socialRepo }),
+      leave: new LeaveSocialUseCase({ socialRepo }),
+      getProfile: new GetProfileUseCase({ socialRepo }),
+      people: new ListPeopleUseCase({ socialRepo }),
+      follow: new FollowUseCase({ socialRepo }),
+      block: new BlockUseCase({ socialRepo }),
+      feed: new GetFeedUseCase({ socialRepo }),
+      getWorkout: new GetSharedWorkoutUseCase({ socialRepo }),
+      react: new ReactUseCase({ socialRepo }),
+      hideWorkout: new HideWorkoutUseCase({ socialRepo }),
+      copyWorkout: new CopyWorkoutUseCase({ socialRepo, createRoutine }),
+      activity: new GetActivityUseCase({ socialRepo }),
     },
     training: {
       startWorkout: new StartWorkoutUseCase({ workoutRepo, routineRepo, planner }),

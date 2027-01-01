@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUserPage } from "@/infrastructure/auth/auth";
 import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
 import { Exercise, Workout } from "@/infrastructure/persistence/mongoose/models";
+import { container } from "@/infrastructure/container";
 import { LogoutButton } from "@/infrastructure/ui/logout-button";
 import { AccountSecurity } from "@/infrastructure/ui/account-security";
 import { SettingsForm } from "@/infrastructure/ui/settings-form";
@@ -13,9 +14,10 @@ export default async function AjustesPage() {
   const user = await requireUserPage();
   await dbConnect();
 
-  const [customExercises, totalWorkouts] = await Promise.all([
+  const [customExercises, totalWorkouts, profile] = await Promise.all([
     Exercise.find({ userId: user._id }).sort({ name: 1 }).lean(),
     Workout.countDocuments({ userId: user._id, status: "finalizado" }),
+    container().social.getOwnProfile.execute(String(user._id)),
   ]);
 
   return (
@@ -50,6 +52,16 @@ export default async function AjustesPage() {
           <IconChevron className="h-5 w-5 shrink-0 text-ink-400" />
         </Link>
       )}
+
+      <Link href={profile ? "/ajustes/perfil" : "/gente"} className="card flex items-center justify-between gap-3 hover:border-ink-600">
+        <div>
+          <div className="font-medium">Perfil y privacidad</div>
+          <div className="text-sm text-ink-400">
+            {!profile ? "Sin perfil: nadie ve tus entrenos." : profile.isPrivate ? "Privado: te ve quien aceptes." : "Público: te ve cualquiera con cuenta."}
+          </div>
+        </div>
+        <IconChevron className="h-5 w-5 shrink-0 text-ink-400" />
+      </Link>
 
       <Link href="/ejercicios" className="card flex items-center justify-between gap-3 hover:border-ink-600">
         <div>
