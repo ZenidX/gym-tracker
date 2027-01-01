@@ -197,14 +197,17 @@ test("el historial de Hevy pasa al formato del plan sin cambiar lo entrenado", a
   assert.deepEqual(t.lifts.find((l) => l.name === "Press de banca")!.points.map((p) => p.weight), [52, 72, 80, 75]);
 });
 
-test("los circuitos van por vueltas; las parejas, ejercicio a ejercicio", () => {
+test("ejercicio a ejercicio; los circuitos, por vueltas solo si se pide", () => {
   const e = (block: string, n: number, done = 0) => ({ block, sets: Array.from({ length: n }, (_, i) => ({ done: i < done })) });
   const flat = (x: { ex: number; set: number }[]) => x.map((p) => `${p.ex}.${p.set}`).join(" ");
-  assert.equal(flat(sessionOrder([e("", 2), e("A", 2), e("A", 3), e("A", 1), e("B", 1)])), "0.0 0.1 1.0 2.0 3.0 1.1 2.1 2.2 4.0");
-  assert.equal(flat(sessionOrder([e("A", 2), e("A", 2)])), "0.0 0.1 1.0 1.1");
-  assert.deepEqual(nextPending([e("A", 3), e("A", 3)], { ex: 0, set: 0 }), { ex: 0, set: 1 });
-  assert.deepEqual(nextPending([e("A", 2), e("A", 2), e("A", 2)], { ex: 2, set: 0 }), { ex: 0, set: 1 });
-  assert.equal(nextPending([e("", 2, 2)], null), null);
+  assert.equal(flat(sessionOrder([e("", 2), e("A", 2), e("A", 3), e("A", 1), e("B", 1)], true)), "0.0 0.1 1.0 2.0 3.0 1.1 2.1 2.2 4.0");
+  assert.equal(flat(sessionOrder([e("A", 2), e("A", 2)], true)), "0.0 0.1 1.0 1.1");
+  assert.deepEqual(nextPending([e("A", 3), e("A", 3)], { ex: 0, set: 0 }, true), { ex: 0, set: 1 });
+  assert.deepEqual(nextPending([e("A", 2), e("A", 2), e("A", 2)], { ex: 2, set: 0 }, true), { ex: 0, set: 1 });
+  assert.equal(nextPending([e("", 2, 2)], null, true), null);
+  const circuit = [e("A", 3, 1), e("A", 3), e("A", 3)];
+  assert.deepEqual(nextPending(circuit, { ex: 0, set: 0 }, false), { ex: 0, set: 1 });
+  assert.deepEqual(nextPending(circuit, { ex: 0, set: 2 }, false), { ex: 1, set: 0 });
 });
 
 test("lo que toca sigue a lo último hecho", () => {

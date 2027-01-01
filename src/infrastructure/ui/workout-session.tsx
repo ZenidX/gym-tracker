@@ -14,6 +14,7 @@ import { ProgressionService } from "@/domain/services/training/progression-servi
 import { WorkoutSet } from "@/domain/value_objects/training/workout-set";
 import { displayName } from "@/domain/services/catalog/exercise-names";
 import { inCircuit, nextPending, type SetPosition } from "@/domain/services/training/session-order";
+import { CircuitMode } from "./circuit-mode";
 import { GuidedSession } from "./guided-session";
 import { SessionOutline } from "./session-outline";
 import { splitNotes, VideoLink } from "./video-link";
@@ -50,6 +51,8 @@ export type SessionWorkout = {
   exercises: SessionExercise[];
 };
 
+const ROUNDS_KEY = "gym:circuit-rounds";
+
 const emptySet = (from?: SessionSet): SessionSet => ({
   reps: from?.reps ?? 0,
   weight: from?.weight ?? 0,
@@ -79,9 +82,11 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   // En pantalla ancha se ven a la vez la serie que toca y la lista. En el móvil
   // no caben: se entrena sobre la lista y la guía es opcional.
   const [guided, setGuided] = useState(false);
-  const [chosen, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null));
+  // Los circuitos, ejercicio a ejercicio salvo que se pida por vueltas.
+  const [rounds, setRounds] = useState(false);
+  const [chosen, setPosition] = useState<SetPosition | null>(() => nextPending(initial.exercises, null, false));
   // La serie elegida puede haberse borrado, o haber series nuevas tras acabar.
-  const position = chosen && exercises[chosen.ex]?.sets[chosen.set] ? chosen : nextPending(exercises, null);
+  const position = chosen && exercises[chosen.ex]?.sets[chosen.set] ? chosen : nextPending(exercises, null, rounds);
   const [elapsed, setElapsed] = useState(0);
   // Foto desplegada, una a la vez: la necesitas la primera vez que haces un
   // ejercicio, y el resto de la sesión estorba scroll.
@@ -117,6 +122,26 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
       // ídem
     }
   }, [rest, restKey]);
+
+  /* La forma de hacer los circuitos se recuerda de un entreno a otro. */
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(ROUNDS_KEY) !== "1") return;
+      setRounds(true);
+      setPosition(nextPending(initial.exercises, null, true));
+    } catch {
+      // ídem
+    }
+  }, [initial.exercises]);
+
+  function changeRounds(on: boolean) {
+    setRounds(on);
+    try {
+      localStorage.setItem(ROUNDS_KEY, on ? "1" : "0");
+    } catch {
+      // ídem
+    }
+  }
 
   /* Al volver a un entreno empezado, la lista se abre por donde ibas. */
   const resumeAt = useRef<HTMLDivElement>(null);
@@ -210,7 +235,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
 
   /** En la guía, repasar una serie ya hecha no la desmarca. */
   function markDone(at: SetPosition) {
-    if (exercises[at.ex].sets[at.set].done) setPosition(nextPending(exercises, at));
+    if (exercises[at.ex].sets[at.set].done) setPosition(nextPending(exercises, at, rounds));
     else toggleDone(at.ex, at.set);
   }
 
@@ -218,10 +243,10 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     const willBeDone = !exercises[exIdx].sets[setIdx].done;
     updateSet(exIdx, setIdx, { done: willBeDone });
     if (willBeDone) {
-      const upcoming = nextPending(exercises, { ex: exIdx, set: setIdx });
+      const upcoming = nextPending(exercises, { ex: exIdx, set: setIdx }, rounds);
       setPosition(upcoming);
       const next = upcoming ? exercises[upcoming.ex].name : null;
-      const restSec = inCircuit(exercises, exIdx) ? exercises[exIdx].restSec : exercises[exIdx].restSec || fullRest(exIdx);
+      const restSec = rounds && inCircuit(exercises, exIdx) ? exercises[exIdx].restSec : exercises[exIdx].restSec || fullRest(exIdx);
       // Tras la última serie no hay nada para lo que descansar.
       if (restSec > 0 && upcoming) startRest(restSec, next);
       navigator.vibrate?.(30);
@@ -241,7 +266,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
   }
 
   function openGuide() {
-    setPosition(nextPending(exercises, null));
+    setPosition(nextPending(exercises, null, rounds));
     setGuided(true);
   }
 
@@ -420,6 +445,8 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
               exercises={exercises}
               position={position}
               volume={volume}
+              rounds={rounds}
+              onRoundsChange={changeRounds}
               finishing={finishing}
               onChange={(patch) => position && updateFromHere(position, patch)}
               onDone={() => position && markDone(position)}
@@ -455,7 +482,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
           <div className="px-1 pt-2">
             <div className="text-sm font-bold text-lime-accent">{ex.block}</div>
             {inCircuit(exercises, exIdx) && (
-              <p className="text-xs text-ink-400">Una serie de cada, seguidas. Al acabar la vuelta, descansas y repites.</p>
+              <CircuitMode rounds={rounds} onChange={changeRounds} />
             )}
           </div>
         )}

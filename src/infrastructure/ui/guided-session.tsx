@@ -4,6 +4,7 @@ import Image from "next/image";
 import { inCircuit, sessionOrder, type SetPosition } from "@/domain/services/training/session-order";
 import { stepFor } from "@/domain/services/training/progression-service";
 import { compactKg, round } from "@/infrastructure/ui/format";
+import { CircuitMode } from "./circuit-mode";
 import { splitNotes, VideoLink } from "./video-link";
 import type { SessionExercise, SessionSet } from "./workout-session";
 
@@ -11,6 +12,8 @@ type Props = {
   exercises: SessionExercise[];
   position: SetPosition | null;
   volume: number;
+  rounds: boolean;
+  onRoundsChange: (rounds: boolean) => void;
   finishing: boolean;
   onChange: (patch: Partial<SessionSet>) => void;
   onDone: () => void;
@@ -22,8 +25,8 @@ type Props = {
 };
 
 /** Una serie por pantalla: qué ejercicio, cuánto peso, cuántas veces, hecho. */
-export function GuidedSession({ exercises, position, volume, finishing, onChange, onDone, onUndo, onRest, onMove, onFinish, onShowSheet }: Props) {
-  const order = sessionOrder(exercises);
+export function GuidedSession({ exercises, position, volume, rounds, onRoundsChange, finishing, onChange, onDone, onUndo, onRest, onMove, onFinish, onShowSheet }: Props) {
+  const order = sessionOrder(exercises, rounds);
   const doneCount = order.filter((p) => exercises[p.ex].sets[p.set].done).length;
 
   if (!position) {
@@ -65,7 +68,7 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-lime-accent">
-              {ex.block && `${ex.block} · `}{inCircuit(exercises, position.ex) ? "vuelta" : ex.block ? "serie" : "Serie"} {position.set + 1} de {ex.sets.length}
+              {ex.block && `${ex.block} · `}{rounds && inCircuit(exercises, position.ex) ? "vuelta" : ex.block ? "serie" : "Serie"} {position.set + 1} de {ex.sets.length}
             </p>
             <h2 className="mt-1 text-3xl font-bold leading-tight tracking-tight">{ex.name}</h2>
           </div>
@@ -79,6 +82,7 @@ export function GuidedSession({ exercises, position, volume, finishing, onChange
             </button>
           )}
         </div>
+        {inCircuit(exercises, position.ex) && <CircuitMode rounds={rounds} onChange={onRoundsChange} />}
         {note && <p className="mt-2 text-sm text-ink-300">{note}</p>}
         {position.set === 0 && ex.suggestion && <p className="mt-2 text-sm text-ink-400">{ex.suggestion}</p>}
         {video && <VideoLink url={video} />}
