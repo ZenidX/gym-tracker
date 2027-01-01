@@ -27,6 +27,7 @@ import { GetWorkoutUseCase } from "@/application/use_cases/training/get-workout"
 import { ListWorkoutsUseCase } from "@/application/use_cases/training/list-workouts";
 import { GetTodayUseCase } from "@/application/use_cases/training/get-today";
 import { LogRunUseCase } from "@/application/use_cases/training/log-run";
+import { ReopenWorkoutUseCase } from "@/application/use_cases/training/reopen-workout";
 import { StartWorkoutUseCase } from "@/application/use_cases/training/start-workout";
 import { UpdateWorkoutUseCase } from "@/application/use_cases/training/update-workout";
 import {
@@ -60,6 +61,7 @@ function build() {
       alignHistory: new AlignHistoryUseCase({ workoutRepo, routineRepo }),
       logRun: new LogRunUseCase({ workoutRepo, exerciseRepo }),
       updateWorkout: new UpdateWorkoutUseCase({ workoutRepo }),
+      reopenWorkout: new ReopenWorkoutUseCase({ workoutRepo }),
       getWorkout: new GetWorkoutUseCase({ workoutRepo }),
       listWorkouts: new ListWorkoutsUseCase({ workoutRepo }),
       getActiveWorkout: new GetActiveWorkoutUseCase({ workoutRepo }),

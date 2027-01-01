@@ -6,6 +6,7 @@ import { dbConnect } from "@/infrastructure/persistence/mongoose/db";
 import { Workout } from "@/infrastructure/persistence/mongoose/models";
 import { bestE1RM, setsVolume } from "@/domain/services/training/set-metrics";
 import { compactKg, formatClock, formatDate, formatDuration, round } from "@/infrastructure/ui/format";
+import { ResumeWorkoutButton } from "@/infrastructure/ui/resume-workout-button";
 import { DeleteWorkoutButton } from "@/infrastructure/ui/delete-workout-button";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,8 @@ export default async function DetalleEntrenoPage({ params }: { params: Promise<{
     notes: string;
   }[];
 
+  const pending = exercises.flatMap((e) => e.sets ?? []).filter((s) => !s.done).length;
+
   return (
     <div className="space-y-5">
       <BackLink href="/historial" label="Historial" />
@@ -52,6 +55,8 @@ export default async function DetalleEntrenoPage({ params }: { params: Promise<{
         <Stat label="Series" value={String(w.totalSets ?? 0)} />
         <Stat label="Volumen" value={`${compactKg(w.totalVolume ?? 0)} kg`} />
       </div>
+
+      {pending > 0 && <ResumeWorkoutButton id={String(w._id)} pending={pending} />}
 
       {w.notes && (
         <div className="card">

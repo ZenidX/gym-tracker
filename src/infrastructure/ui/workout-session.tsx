@@ -324,7 +324,7 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     }
   }
 
-  async function discard(question = "¿Descartar este entrenamiento? Se borrará por completo.") {
+  async function discard(question = `¿Descartar este entrenamiento? Se borrará por completo, con sus ${doneSets} series hechas.`) {
     if (!confirm(question)) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await api(`/api/workouts/${initial.id}`, { method: "DELETE" });

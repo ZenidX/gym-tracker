@@ -223,3 +223,26 @@ test("domain no importa nada de fuera; application solo conoce domain", () => {
     for (const f of files) assert.doesNotMatch(readFileSync(`src/${layer}/${f}`, "utf8"), bad, f);
   }
 });
+
+test("seguir un entreno a medias conserva lo hecho, su fecha y el tiempo entrenado", () => {
+  const set = { reps: 10, weight: 50, warmup: false };
+  const w = Workout.start({
+    id: oid(),
+    user_id: USER,
+    title: "Tabla 1",
+    started_at: ago(2),
+    exercises: [{ exercise_id: BENCH, name: "Press", muscle_group: "pecho", rest_sec: 90, notes: "", suggestion: "", sets: [{ ...set, done: true }, { ...set, done: false }] }],
+  });
+  w.finish(new Date(ago(2).getTime() + 3600_000));
+  const day = w.date;
+  const trained = w.duration_sec;
+
+  const resumed = new Date();
+  w.reopen(resumed);
+  assert.ok(w.isActive && w.hasPendingSets && w.finished_at === null);
+  assert.equal(w.totalSets, 1);
+
+  w.finish(new Date(resumed.getTime() + 600_000));
+  assert.equal(w.duration_sec, trained + 600);
+  assert.equal(w.date, day);
+});

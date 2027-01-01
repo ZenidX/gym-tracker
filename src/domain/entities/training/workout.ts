@@ -54,7 +54,7 @@ export class Workout extends AggregateRoot<WorkoutId> {
     private _day_name: string,
     private _title: string,
     private _date: Date,
-    readonly started_at: Date,
+    private _started_at: Date,
     private _finished_at: Date | null,
     private _duration_sec: number,
     private _status: WorkoutStatus,
@@ -119,6 +119,9 @@ export class Workout extends AggregateRoot<WorkoutId> {
   get date(): Date {
     return this._date;
   }
+  get started_at(): Date {
+    return this._started_at;
+  }
   get finished_at(): Date | null {
     return this._finished_at;
   }
@@ -146,6 +149,10 @@ export class Workout extends AggregateRoot<WorkoutId> {
 
   get totalSets(): number {
     return this._exercises.reduce((acc, e) => acc + e.effectiveSets.length, 0);
+  }
+
+  get hasPendingSets(): boolean {
+    return this._exercises.some((e) => e.sets.some((s) => !s.done));
   }
 
   exerciseOf(exerciseId: string): WorkoutExercise | null {
@@ -187,6 +194,19 @@ export class Workout extends AggregateRoot<WorkoutId> {
         ? Math.round(measuredSec)
         : Math.round((at.getTime() - this.started_at.getTime()) / 1000);
     this.dropImpossibleDuration();
+  }
+
+  /**
+   * Retoma una sesión terminada a medias. El inicio se corre para que el reloj
+   * siga desde lo ya entrenado, sin contar los días de por medio; `date` no
+   * cambia, así que en el historial sigue siendo del día en que se empezó.
+   */
+  reopen(at: Date = new Date()): void {
+    if (this._status === "activo") return;
+    this._started_at = new Date(at.getTime() - this._duration_sec * 1000);
+    this._status = "activo";
+    this._finished_at = null;
+    this._duration_sec = 0;
   }
 
   /**

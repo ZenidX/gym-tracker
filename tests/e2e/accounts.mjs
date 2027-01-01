@@ -98,6 +98,29 @@ test("nadie ve ni toca lo de otra persona", async () => {
   assert.equal((await ana.ok("GET", `/api/workouts/${own.workout}`)).title.includes("robado"), false);
 });
 
+test("un entreno a medias se puede seguir, y solo lo sigue su dueña", async () => {
+  const { days } = await ana.ok("GET", `/api/routines/${own.routine}`);
+  const { id } = await ana.ok("POST", "/api/workouts", { routineId: own.routine, dayIndex: 0 });
+  const before = await ana.ok("GET", `/api/workouts/${id}`);
+  const set = { reps: 10, weight: 20 };
+  const save = (second, status) =>
+    ana.ok("PATCH", `/api/workouts/${id}`, {
+      status,
+      exercises: [{ exerciseId: days[0].exercises[0].exerciseId, name: "Sentadilla", sets: [{ ...set, done: true }, { ...set, done: second }] }],
+    });
+  await save(false, "finalizado");
+  await bea.denied("POST", `/api/workouts/${id}/reopen`);
+  await ana.ok("POST", `/api/workouts/${id}/reopen`);
+  assert.equal((await ana.call("GET", `/entrenar/${id}`)).status, 200);
+  await save(true, "finalizado");
+  const after = await ana.ok("GET", `/api/workouts/${id}`);
+  assert.equal(after.status, "finalizado");
+  assert.equal(after.totalSets, 2);
+  assert.equal(after.date, before.date);
+  await ana.denied("POST", `/api/workouts/${id}/reopen`, undefined, [409]);
+  await ana.ok("DELETE", `/api/workouts/${id}`);
+});
+
 test("la versión no cambia mientras no se despliegue", async () => {
   const { version } = await bea.ok("GET", "/api/version");
   assert.equal((await bea.ok("GET", "/api/version")).version, version);
