@@ -13,7 +13,7 @@ import { ExerciseSheet } from "./exercise-sheet";
 import { ProgressionService } from "@/domain/services/training/progression-service";
 import { WorkoutSet } from "@/domain/value_objects/training/workout-set";
 import { displayName } from "@/domain/services/catalog/exercise-names";
-import { inCircuit, nextPending, type SetPosition } from "@/domain/services/training/session-order";
+import { inCircuit, leaveCircuit, nextPending, type SetPosition } from "@/domain/services/training/session-order";
 import { CircuitMode } from "./circuit-mode";
 import { GuidedSession } from "./guided-session";
 import { remindRest } from "./push";
@@ -302,6 +302,17 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
     mutate((draft) => {
       draft.splice(exIdx, 1);
       return draft;
+    });
+  }
+
+  function takeOutOfCircuit(exIdx: number) {
+    const list = leaveCircuit(exercises, exIdx);
+    mutate(() => list);
+    // La serie que toca sigue siendo la misma aunque su ejercicio cambie de sitio.
+    const to = list.findIndex((e, i) => i >= exIdx && !e.block);
+    setPosition((p) => {
+      if (!p || p.ex < exIdx || p.ex > to) return p;
+      return { ...p, ex: p.ex === exIdx ? to : p.ex - 1 };
     });
   }
 
@@ -694,6 +705,11 @@ export function WorkoutSession({ initial }: { initial: SessionWorkout }) {
               </button>
             )}
           </div>
+          {ex.block && exercises.some((e, i) => i !== exIdx && e.block === ex.block) && (
+            <button onClick={() => takeOutOfCircuit(exIdx)} className="btn-ghost w-full py-2 text-xs">
+              Sacar del circuito
+            </button>
+          )}
           </div>
         </div>
         </div>

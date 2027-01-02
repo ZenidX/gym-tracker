@@ -35,6 +35,26 @@ export function sessionOrder(exercises: readonly Exercise[], rounds: boolean): S
   return order;
 }
 
+/**
+ * Saca un ejercicio de su circuito: queda suelto justo detrás, con sus series y con
+ * el descanso completo del circuito. Los demás siguen juntos.
+ */
+export function leaveCircuit<T extends { block: string; restSec: number }>(exercises: readonly T[], ex: number): T[] {
+  const { block } = exercises[ex];
+  if (!block) return [...exercises];
+  let end = ex;
+  while (exercises[end + 1]?.block === block) end++;
+  const rest = Math.max(...exercises.filter((e) => e.block === block).map((e) => e.restSec));
+
+  const list = [...exercises];
+  list.splice(ex, 1);
+  list.splice(end, 0, { ...exercises[ex], block: "", restSec: rest });
+  // El descanso de la vuelta lo lleva el último: si era el que sale, pasa al anterior.
+  const last = list[end - 1];
+  if (ex === end && last?.block === block && last.restSec < rest) list[end - 1] = { ...last, restSec: rest };
+  return list;
+}
+
 /** Siguiente serie sin hacer después de `from`; si no quedan, la primera pendiente. */
 export function nextPending(exercises: readonly Exercise[], from: SetPosition | null, rounds: boolean): SetPosition | null {
   const order = sessionOrder(exercises, rounds);

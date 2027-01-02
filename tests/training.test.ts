@@ -18,7 +18,7 @@ import { Profile } from "@/domain/entities/social/profile";
 import type { Routine } from "@/domain/entities/training/routine";
 import { ProgressionService } from "@/domain/services/training/progression-service";
 import { nextInCycle } from "@/domain/services/training/plan-cycle-service";
-import { nextPending, sessionOrder } from "@/domain/services/training/session-order";
+import { leaveCircuit, nextPending, sessionOrder } from "@/domain/services/training/session-order";
 import { startOfWeek } from "@/domain/services/shared/week";
 import { buildRoutine } from "../scripts/build-preparation-routine.mjs";
 import names from "@/domain/services/catalog/exercise-names.json";
@@ -210,6 +210,16 @@ test("ejercicio a ejercicio; los circuitos, por vueltas solo si se pide", () => 
   const circuit = [e("A", 3, 1), e("A", 3), e("A", 3)];
   assert.deepEqual(nextPending(circuit, { ex: 0, set: 0 }, false), { ex: 0, set: 1 });
   assert.deepEqual(nextPending(circuit, { ex: 0, set: 2 }, false), { ex: 1, set: 0 });
+});
+
+test("sacar un ejercicio del circuito lo deja suelto detrás y no pierde nada", () => {
+  const e = (name: string, block: string, restSec: number) => ({ name, block, restSec });
+  const flat = (x: ReturnType<typeof e>[]) => x.map((i) => `${i.name}:${i.block}:${i.restSec}`).join(" ");
+  const list = [e("a", "C1", 90), e("b", "C2", 0), e("c", "C2", 0), e("d", "C2", 150), e("f", "", 60)];
+  assert.equal(flat(leaveCircuit(list, 1)), "a:C1:90 c:C2:0 d:C2:150 b::150 f::60");
+  assert.equal(flat(leaveCircuit(list, 2)), "a:C1:90 b:C2:0 d:C2:150 c::150 f::60");
+  assert.equal(flat(leaveCircuit(list, 3)), "a:C1:90 b:C2:0 c:C2:150 d::150 f::60", "el descanso pasa al nuevo último");
+  assert.equal(flat(leaveCircuit(list, 4)), flat(list));
 });
 
 test("lo que toca sigue a lo último hecho", () => {
